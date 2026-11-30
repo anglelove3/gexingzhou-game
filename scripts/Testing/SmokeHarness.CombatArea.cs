@@ -390,6 +390,52 @@ public partial class SmokeHarness
         await Frames(3);
         RequireFifthSpacing((float)fifth.Player.X + 28, true);
         await Capture("wave5-sweep-guard-nameplates");
+        var nameplateAnchor = typeof(CombatArena).GetMethod("FifthWaveNameplateAnchor", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .CreateDelegate<Func<CombatFighter, Vector2>>(arena);
+        var nameplateBounds = typeof(CombatArena).GetMethod("FifthWaveNameplateBounds", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .CreateDelegate<Func<CombatFighter, Vector2, Rect2>>(arena);
+        var hudTop = demo.GetNode<Control>("Hud/Top");
+        var hudWave = demo.GetNode<Control>("Hud/Wave");
+        Rect2 ScreenNameplate(CombatFighter enemy, Dictionary<CombatFighter, float> offsets)
+        {
+            var anchor = nameplateAnchor(enemy) + new Vector2(offsets[enemy], 0);
+            var bounds = nameplateBounds(enemy, anchor);
+            return new Rect2(arena.ToGlobal(bounds.Position), bounds.Size * arena.Scale);
+        }
+        bool FifthNameplatesClearHud()
+        {
+            var offsets = readFifthNameplates();
+            var plates = ordered.Select(enemy => ScreenNameplate(enemy, offsets)).ToArray();
+            var viewport = GetViewport().GetVisibleRect();
+            for (var i = 0; i < plates.Length; i++)
+            {
+                if (!viewport.Encloses(plates[i]) ||
+                    plates[i].Intersects(hudTop.GetGlobalRect()) || plates[i].Intersects(hudWave.GetGlobalRect())) return false;
+                for (var j = 0; j < i; j++)
+                    if (plates[i].Intersects(plates[j])) return false;
+            }
+            return true;
+        }
+        var startY = fifth.Player.Y;
+        fifth.Player.Y = 390;
+        RequireFifthSpacing((float)fifth.Player.X + 28, true);
+        await Capture("wave5-upper-guard");
+        var guardClear = FifthNameplatesClearHud();
+        Require(fifthGuard.TryAttack(demo.Catalog.Move("light1") with { Id = "enemy_heavy", Startup = 60 }), "Could not start upper-court heavy cue");
+        RequireFifthSpacing((float)fifth.Player.X + 28, false, true);
+        await Capture("wave5-upper-startup");
+        var startupClear = FifthNameplatesClearHud();
+        Require(guardClear && startupClear, $"Fifth-wave upper alerts overlap the HUD or each other (guard clear={guardClear}, startup clear={startupClear})");
+        fifthGuard.Recover(1);
+        await Frames(3);
+        fifthGuard.SetGuard(true);
+        Require(fifthGuard.State == CombatState.Guard, "Upper-right fixture must display a guard cue");
+        fifthGuard.X = 1188;
+        fifthGuard.Y = 390;
+        ordered[1].X = 800;
+        ordered[2].X = 960;
+        Require(FifthNameplatesClearHud(), "An isolated fifth-wave alert at the upper-right edge must fit inside the viewport");
+        fifth.Player.Y = startY;
         RequireFifthSpacing((float)fifth.Player.X + 28, false);
         KeyPress(Key.Q);
         await Until(() => fifth.Statistics.AreaHits == 3, "three fifth-wave contacts");

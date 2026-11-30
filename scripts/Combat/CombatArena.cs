@@ -22,6 +22,8 @@ public partial class CombatArena : Node2D
     private const int OpponentLabelSize = 16;
     private const int StartupCueSize = 22;
     private const string GuardHint = "守势 · 可蓄力破势";
+    private const float NameplateHudGap = 6;
+    public float FifthWaveHudBottom { get; set; }
 
     private sealed record FrameData(double X, double Y, double Width, double Height, double PivotX, double PivotY, double VisibleHeight)
     {
@@ -189,6 +191,8 @@ public partial class CombatArena : Node2D
             .ToArray();
         var offsets = new float[plates.Length];
         var groups = Enumerable.Range(0, plates.Length).ToArray();
+        for (var i = 0; i < plates.Length; i++)
+            offsets[i] = Mathf.Clamp(0, edge - plates[i].Bounds.Position.X, courtWidth - edge - plates[i].Bounds.End.X);
 
         bool SharesDepth(int left, int right) =>
             plates[left].Bounds.Position.Y < plates[right].Bounds.End.Y &&
@@ -229,43 +233,59 @@ public partial class CombatArena : Node2D
             .ToDictionary(plate => plate.Fighter, plate => plate.Offset);
     }
 
-    private Vector2 FifthWaveNameplateAnchor(CombatFighter fighter) =>
+    private Vector2 FifthWaveBodyAnchor(CombatFighter fighter) =>
         new Vector2((float)fighter.X, (float)fighter.Y - StandardFighterHeight - 19) + BodyOffset(fighter);
+
+    private Vector2 FifthWaveNameplateAnchor(CombatFighter fighter)
+    {
+        var bodyAnchor = FifthWaveBodyAnchor(fighter);
+        var bounds = FifthWaveNameplateBounds(fighter, bodyAnchor);
+        var shift = Math.Max(0, FifthWaveHudBottom + NameplateHudGap - bounds.Position.Y);
+        return bodyAnchor + new Vector2(0, shift);
+    }
 
     private Rect2 FifthWaveNameplateBounds(CombatFighter fighter, Vector2 anchor)
     {
         var left = anchor.X - OpponentBarWidth / 2;
         var top = anchor.Y - 7 - font.GetAscent(OpponentLabelSize);
-        var right = Math.Max(left + font.GetStringSize(fighter.Name, fontSize: OpponentLabelSize).X, anchor.X + OpponentBarWidth / 2);
-        var (cue, baseline, size) = FifthWaveCue(fighter);
-        if (cue.Length > 0)
+        var nameWidth = font.GetStringSize(fighter.Name, fontSize: OpponentLabelSize).X;
+        var right = Math.Max(left + nameWidth, anchor.X + OpponentBarWidth / 2);
+        var (_, cuePosition, cueSize, cueWidth) = FifthWaveCue(fighter, anchor);
+        if (cueSize > 0)
         {
-            var halfWidth = font.GetStringSize(cue, fontSize: size).X / 2;
-            left = Math.Min(left, anchor.X - halfWidth);
-            right = Math.Max(right, anchor.X + halfWidth);
-            top = anchor.Y + baseline - font.GetAscent(size);
+            left = Math.Min(left, cuePosition.X);
+            right = Math.Max(right, cuePosition.X + cueWidth);
+            top = Math.Min(top, cuePosition.Y - font.GetAscent(cueSize));
         }
         return new Rect2(left, top, right - left, anchor.Y + 5 - top);
     }
 
-    private static (string Text, float Baseline, int Size) FifthWaveCue(CombatFighter fighter)
+    private (string Text, Vector2 Position, int Size, float Width) FifthWaveCue(CombatFighter fighter, Vector2 anchor)
     {
-        if (fighter.Enemy?.Id == "guard" && fighter.State == CombatState.Guard)
-            return (GuardHint, -25, OpponentLabelSize);
-        if (fighter.State == CombatState.Attack && fighter.Attack is { IsAreaSkill: false } attack && fighter.AttackFrame < attack.Startup)
-            return (attack.Id == "enemy_heavy" ? "重击！" : "！", -36, StartupCueSize);
-        return ("", 0, 0);
+        var (text, baseline, size) = fighter switch
+        {
+            { Enemy.Id: "guard", State: CombatState.Guard } => (GuardHint, -25, OpponentLabelSize),
+            { State: CombatState.Attack, Attack: { IsAreaSkill: false } attack } when fighter.AttackFrame < attack.Startup =>
+                (attack.Id == "enemy_heavy" ? "重击！" : "！", -36, StartupCueSize),
+            _ => ("", 0, 0)
+        };
+        if (size == 0) return ("", default, 0, 0);
+        var width = font.GetStringSize(text, fontSize: size).X;
+        var overHud = FifthWaveBodyAnchor(fighter).Y + baseline - font.GetAscent(size) < FifthWaveHudBottom + NameplateHudGap;
+        if (!overHud) return (text, anchor + new Vector2(-width / 2, baseline), size, width);
+        var nameWidth = font.GetStringSize(fighter.Name, fontSize: OpponentLabelSize).X;
+        return (text, anchor + new Vector2(-OpponentBarWidth / 2 + nameWidth + 8, -7), size, width);
     }
 
     private void DrawFifthWaveNameplate(CombatFighter fighter, float offset)
     {
         var anchor = FifthWaveNameplateAnchor(fighter);
-        DrawOpponentNameplate(fighter, anchor, offset);
-        var (cue, baseline, size) = FifthWaveCue(fighter);
-        if (cue.Length == 0) return;
-        var halfWidth = font.GetStringSize(cue, fontSize: size).X / 2;
+        var bodyAnchor = FifthWaveBodyAnchor(fighter);
+        DrawOpponentNameplate(fighter, anchor, offset, bodyAnchor);
+        var (cue, position, size, _) = FifthWaveCue(fighter, anchor);
+        if (size == 0) return;
         var color = fighter.State == CombatState.Guard ? new Color(.73f, .89f, 1) : new Color(1, .73f, .3f);
-        DrawString(font, anchor + new Vector2(offset - halfWidth, baseline), cue, HorizontalAlignment.Left, -1, size, color);
+        DrawString(font, position + new Vector2(offset, 0), cue, HorizontalAlignment.Left, -1, size, color);
     }
 
     private (Rect2 Startup, Rect2 Sidestep) GetBorrowPositionCues(float quickOffset)
@@ -357,15 +377,15 @@ public partial class CombatArena : Node2D
         }
     }
 
-    private void DrawOpponentNameplate(CombatFighter fighter, Vector2 anchor, float offset)
+    private void DrawOpponentNameplate(CombatFighter fighter, Vector2 anchor, float offset, Vector2? bodyAnchor = null)
     {
         var width = fighter.Enemy!.Id == "leader" ? 102 : OpponentBarWidth;
         var left = anchor.X + offset - width / 2;
         var bar = new Rect2(left, anchor.Y, width, 5);
-        if (Math.Abs(offset) >= 1)
+        if (Math.Abs(offset) >= 1 || bodyAnchor is { } body && Math.Abs(body.Y - anchor.Y) >= 1)
         {
             var start = new Vector2(anchor.X + offset, bar.End.Y);
-            var end = anchor + new Vector2(0, 18);
+            var end = (bodyAnchor ?? anchor) + new Vector2(0, 18);
             DrawLine(start, end, new Color(.07f, .08f, .06f, .9f), 3, true);
             DrawLine(start, end, new Color(1, .93f, .75f, .85f), 1, true);
         }

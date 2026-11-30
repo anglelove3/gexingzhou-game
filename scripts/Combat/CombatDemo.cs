@@ -392,7 +392,14 @@ public partial class CombatDemo : Control
         var positioningHint = wave.Id == "a1" && wave.Footwork
             ? "\n扫倒后先横移，快拳手再起手时继续走位。" : "";
         var challengeHint = challenge != null ? "\n连战 · 生命继承 / 耐力逐波回满" : "";
-        GetNode<Label>("Hud/Wave").Text = wave.Name + "\n" + WaveInstruction(wave) + positioningHint + challengeHint;
+        var waveHint = GetNode<Label>("Hud/Wave");
+        waveHint.Text = wave.Name + "\n" + WaveInstruction(wave) + positioningHint + challengeHint;
+        if (wave.Id == "c1")
+        {
+            var top = GetNode<Control>("Hud/Top").GetGlobalRect().End.Y;
+            var bottom = Math.Max(top, waveHint.GetGlobalRect().End.Y);
+            arena.FifthWaveHudBottom = arena.ToLocal(new Vector2(0, bottom)).Y;
+        }
         var action = GetNode<Label>("Hud/Top/Content/Action");
         if (wave.Footwork && p.State == CombatState.Attack)
             action.Text = p.Attack!.Id switch { "light1" => "快拳", "light2" => "转身拳", "light3" => "正踢", _ => action.Text };
