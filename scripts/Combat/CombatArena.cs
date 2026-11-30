@@ -5,6 +5,7 @@ using System.Text.Json;
 public partial class CombatArena : Node2D
 {
     private CombatMatch? match;
+    public bool DrawCourt { get; set; } = true;
     public CombatMatch? Match
     {
         get => match;
@@ -125,7 +126,7 @@ public partial class CombatArena : Node2D
     public override void _Draw()
     {
         if (court == null) return;
-        DrawTextureRect(court, new Rect2(0, 0, 1280, 720), false);
+        if (DrawCourt) DrawTextureRect(court, new Rect2(0, 0, 1280, 720), false);
         if (Match == null) return;
         DrawAreaSkillRange(Match.Player);
         var (quickOffset, roamerOffset) = GetFourthWaveNameplateOffsets();
@@ -335,7 +336,7 @@ public partial class CombatArena : Node2D
         if (f.State == CombatState.Down && f.StateFrame < 5 && impacts.Any(h => h.Event.TargetId == f.Id && h.Event.MoveId == "sweep"))
             pose = 7;
         var frame = atlas.Frames[pose];
-        var height = f.Enemy?.Id == "leader" ? 148f : StandardFighterHeight;
+        var height = !DrawCourt ? 112f : f.Enemy?.Id == "leader" ? 148f : StandardFighterHeight;
         var scale = height / (float)atlas.Frames[0].VisibleHeight;
         var point = new Vector2((float)f.X, (float)f.Y) + BodyOffset(f);
         DrawSetTransform(point, 0, new Vector2(1, .23f));

@@ -17,6 +17,10 @@ public partial class CombatDemo : Control
     private string selectedWave = "a1", saveDirectory = "";
     private double accumulator;
     private double finishRemaining;
+    private const int StorySparFrames = 12 * 60;
+    private Action? storySparFinished;
+    private Vector2 storySparOrigin;
+    private int storySparRemaining;
     private readonly HashSet<Key> held = new(), suppressed = new();
     private CombatInput pendingInput;
     private const string Prep = "Prepare/Panel/Scroll/Content/";
@@ -25,20 +29,32 @@ public partial class CombatDemo : Control
     private const string ResultPath = "Result/Panel/Scroll/Content/";
     private static readonly Key[] CombatKeys = { Key.W, Key.A, Key.S, Key.D, Key.Up, Key.Down, Key.Left, Key.Right, Key.J, Key.K, Key.L, Key.Q, Key.E, Key.R, Key.Space };
 
+    public void ConfigureStorySpar(Vector2 origin, Action finished)
+    {
+        storySparOrigin = new Vector2(Mathf.Clamp(origin.X, 235, 1030), Mathf.Clamp(origin.Y, 430, 584));
+        storySparFinished = finished;
+    }
+
     public override void _Ready()
     {
         try
         {
             var session = GetNode<GameSession>("/root/GameSession"); Theme = session.CreateUiTheme();
             Catalog = CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
+            arena = GetNode<CombatArena>("Arena");
+            audio = GetNode<AudioDirector>("Audio"); settings = GetNode<SettingsController>("Settings"); choices = GetNode<ChoiceController>("Choices");
+            if (storySparFinished != null)
+            {
+                StartStorySpar(session.Options.ReducedMotion);
+                return;
+            }
             var args = OS.GetCmdlineUserArgs();
             var testing = args.Any(a => a.StartsWith("--suite=", StringComparison.Ordinal));
             var supplied = args.FirstOrDefault(a => a.StartsWith("--test-save-root=", StringComparison.Ordinal))?.Split('=', 2)[1];
             var root = testing ? "res://test-output/integration/combat-" + Guid.NewGuid().ToString("N") : "user://saves";
             if (supplied != null && supplied.StartsWith("res://test-output/", StringComparison.Ordinal) && !supplied.Contains("..")) root = supplied;
             saveDirectory = ProjectSettings.GlobalizePath(root + "/combat-v1");
-            repository = new(saveDirectory, Catalog); arena = GetNode<CombatArena>("Arena");
-            audio = GetNode<AudioDirector>("Audio"); settings = GetNode<SettingsController>("Settings"); choices = GetNode<ChoiceController>("Choices");
+            repository = new(saveDirectory, Catalog);
             BindUi(); BindChallengeUi();
             var loaded = repository.Load();
             blockedSave = loaded.Status != LoadStatus.Loaded && (loaded.Status != LoadStatus.NotFound || repository.LoadBackup().Status != LoadStatus.NotFound);
@@ -47,6 +63,45 @@ public partial class CombatDemo : Control
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.IO.IOException)
         { SceneBindings.ReportFailure(this, ex.Message); }
+    }
+
+    private void StartStorySpar(bool reducedMotion)
+    {
+        Progress = CombatProgress.New(Catalog);
+        attemptProgress = Progress;
+        Match = new(Catalog, Progress, "a1");
+        Match.Player.X = storySparOrigin.X;
+        Match.Player.Y = storySparOrigin.Y;
+        var opponent = Match.Enemies.Single();
+        opponent.X = storySparOrigin.X + 56;
+        opponent.Y = storySparOrigin.Y;
+        arena.DrawCourt = false;
+        arena.Match = Match;
+        GetNode<Control>("Letterbox").Hide();
+        GetNode<Control>("Hud/Top").Hide();
+        GetNode<Label>("Hud/Hint").Text = "WASD 走位    L 格挡    J 还拳";
+        var hint = GetNode<Label>("Hud/Wave");
+        hint.AddThemeConstantOverride("outline_size", 5);
+        hint.AddThemeColorOverride("font_outline_color", new Color(.04f, .05f, .03f, .9f));
+        var skip = GetNode<Button>("Hud/SkipStorySpar");
+        skip.Pressed += FinishStorySpar;
+        skip.Show();
+        storySparRemaining = StorySparFrames;
+        ChangeScreen("fight");
+        if (!reducedMotion)
+        {
+            Modulate = Colors.White with { A = 0 };
+            CreateTween().TweenProperty(this, "modulate", Colors.White, .16);
+        }
+    }
+
+    private void FinishStorySpar()
+    {
+        if (storySparFinished is not { } finished || storySparRemaining == 0) return;
+        storySparRemaining = 0;
+        ChangeScreen("story-return");
+        audio.BeginShutdown();
+        finished();
     }
 
     private void BindUi()
@@ -243,7 +298,7 @@ public partial class CombatDemo : Control
 
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusOut) { focused = false; if (IsNodeReady()) PauseCombat(); ClearCombatInput(); }
+        if (what == NotificationApplicationFocusOut) { focused = false; if (IsNodeReady() && storySparFinished == null) PauseCombat(); ClearCombatInput(); }
         if (what == NotificationApplicationFocusIn) { focused = true; ClearCombatInput(); }
     }
 
@@ -269,6 +324,12 @@ public partial class CombatDemo : Control
         }
         if (code == Key.Escape)
         {
+            if (storySparFinished != null)
+            {
+                GetViewport().SetInputAsHandled();
+                FinishStorySpar();
+                return;
+            }
             if (Screen == "fight") PauseCombat(); else if (Screen == "pause") ResumeCombat();
             else if (Screen == "history") ReturnToPreparation();
             GetViewport().SetInputAsHandled(); return;
@@ -280,6 +341,11 @@ public partial class CombatDemo : Control
         }
         if (Screen == "prepare" && code == Key.I) { GetNode<Button>(Prep + "Equipment/" + Progress.Equipment["weapon"]).GrabFocus(); return; }
         if (Screen != "fight" || !focused || suppressed.Contains(code) || !CombatKeys.Contains(code)) return;
+        if (storySparFinished != null && code is not (Key.W or Key.A or Key.S or Key.D or Key.Up or Key.Down or Key.Left or Key.Right or Key.J or Key.L))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         held.Add(code);
         pendingInput = pendingInput with
         {
@@ -317,6 +383,18 @@ public partial class CombatDemo : Control
             };
             pendingInput = default; accumulator -= 1d / 60;
             Match.Step(input); arena.ShowEvents(Match.Events);
+            if (storySparFinished != null)
+            {
+                PlayEvents(Match.Events);
+                foreach (var fighter in Match.Enemies.Append(Match.Player))
+                {
+                    fighter.X = Math.Clamp(fighter.X, storySparOrigin.X - 128, storySparOrigin.X + 144);
+                    fighter.Y = Math.Clamp(fighter.Y, storySparOrigin.Y - 38, storySparOrigin.Y + 38);
+                }
+                if (Match.Result != CombatResult.Running || storySparRemaining == 1) FinishStorySpar();
+                else storySparRemaining--;
+                continue;
+            }
             if (Match.Result != CombatResult.Running)
             {
                 // Persist the outcome before delaying only its presentation.
@@ -382,6 +460,11 @@ public partial class CombatDemo : Control
             if (Math.Abs(style.ContentMarginBottom - height - 36) > .1) style.ContentMarginBottom = height + 36;
         }
         if (Match == null) return;
+        if (storySparFinished != null)
+        {
+            GetNode<Label>("Hud/Wave").Text = $"试两招 · 点到为止\n{(int)Math.Ceiling(storySparRemaining / 60d)} 秒";
+            return;
+        }
         var p = Match.Player;
         GetNode<Label>("Hud/Top/Content/Player").Text = $"葛行舟 · Lv.{Catalog.Level(attemptProgress!.Experience)}    生命 {p.Health}/{p.Stats.Health}\n耐力 {p.Stamina:0}/{p.Stats.Stamina}";
         GetNode<ProgressBar>("Hud/Top/Content/Health").Value = p.Health * 100d / p.Stats.Health;

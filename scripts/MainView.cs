@@ -27,6 +27,7 @@ public partial class MainView : Control
     public int PaymentFeedbackCount {get;private set;}
     private Label prompt=null!;private Label status=null!;private SubViewport viewport=null!;
     private WorldDisplayController display=null!;private bool heardVoice,heardRing;private double noticeSeconds;
+    private CombatDemo? storySpar;
     public override void _Ready()
     {
         try
@@ -173,7 +174,60 @@ public partial class MainView : Control
         var local=display.GetGlobalTransformWithCanvas().AffineInverse()*global;
         return viewport.GetCanvasTransform().AffineInverse()*(local*(Vector2)viewport.Size/display.Size);
     }
-    private void OfferHey()=>Choices.Open("糖已经收好。接下来你怎么做？",new (string,Action)[]{("收起手机，站一会儿",()=>ShowDialogue("hey.stay")),("看一眼手机",()=>ShowDialogue("hey.phone")),("转身去汤店",()=>ShowDialogue("hey.leave"))});
+    private void OfferHey()
+    {
+        var options = new List<(string, Action)>
+        {
+            ("收起手机，站一会儿", () => ShowDialogue("hey.stay")),
+            ("看一眼手机", () => ShowDialogue("hey.phone")),
+            ("转身去汤店", () => ShowDialogue("hey.leave"))
+        };
+        if (GetNode<GameSession>("/root/GameSession").Snapshot.Stage == SliceStage.CandyHeyDelivered)
+            options.Add(("试两招", () => ShowDialogue("hey.spar.invite", BeginStorySpar)));
+        Choices.Open("糖已经收好。接下来你怎么做？", options);
+    }
+
+    private void BeginStorySpar()
+    {
+        var session = GetNode<GameSession>("/root/GameSession");
+        if (storySpar != null || session.Flow != FlowState.Field || session.Snapshot.Stage != SliceStage.CandyHeyDelivered) return;
+        var scene = session.GetScene("res://scenes/combat/CombatDemo.tscn");
+        if (scene == null)
+        {
+            ShowNonBlockingNotice("试两招", "对练暂时进不去，可以接着去汤店。");
+            return;
+        }
+        var fit = Math.Min(Size.X / 1280, Size.Y / 720);
+        var origin = (WorldToUi(World.Player.Position) - (Size - new Vector2(1280, 720) * fit) / 2) / fit;
+        var spar = scene.Instantiate<CombatDemo>();
+        spar.Name = "StorySpar";
+        spar.ConfigureStorySpar(origin, () => EndStorySpar(spar));
+        storySpar = spar;
+        session.Flow = FlowState.Transition;
+        World.Player.SetInputLocked(true);
+        World.Player.Hide();
+        GetNode<Control>("HUD").Hide();
+        Audio.SetPaused(true);
+        AddChild(spar);
+        if (spar.HasMeta("binding_error")) EndStorySpar(spar, showDialogue: false);
+    }
+
+    private void EndStorySpar(CombatDemo spar, bool showDialogue = true)
+    {
+        if (storySpar != spar) return;
+        storySpar = null;
+        spar.SetProcessInput(false);
+        spar.Hide();
+        spar.QueueFree();
+        World.Player.Show();
+        World.Player.SetInputLocked(true);
+        World.Player.SetInputLocked(false);
+        GetNode<Control>("HUD").Show();
+        Audio.SetPaused(false);
+        GetNode<GameSession>("/root/GameSession").Flow = FlowState.Field;
+        if (showDialogue) ShowDialogue("hey.spar.end");
+        else ShowNonBlockingNotice("试两招", "对练暂时进不去，可以接着去汤店。");
+    }
     private void OpenSoupMeeting()
     {
         var s=GetNode<GameSession>("/root/GameSession");
@@ -303,6 +357,7 @@ public partial class MainView : Control
     }
     public override void _Input(InputEvent ev)
     {
+        if (storySpar != null) return;
         if(ev is not InputEventKey{Pressed:true,Echo:false} key)return;
         var code=key.PhysicalKeycode;var s=GetNode<GameSession>("/root/GameSession");
         if(s.Flow==FlowState.Transition){GetViewport().SetInputAsHandled();return;}

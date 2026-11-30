@@ -93,7 +93,7 @@ public partial class GameSession : Node
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit=false;GetTree().Root.CloseRequested+=RequestQuit;
-        foreach(var path in new[]{"res://scenes/Main.tscn","res://scenes/world/CommunityGate.tscn","res://scenes/world/ConvenienceStreet.tscn","res://scenes/world/SoupShop.tscn","res://scenes/world/MemorySoupTable.tscn"})
+        foreach(var path in new[]{"res://scenes/Main.tscn","res://scenes/world/CommunityGate.tscn","res://scenes/world/ConvenienceStreet.tscn","res://scenes/world/SoupShop.tscn","res://scenes/world/MemorySoupTable.tscn","res://scenes/combat/CombatDemo.tscn"})
             if(GD.Load<PackedScene>(path) is {} scene)sceneResources[path]=scene;
         var result=ContentCatalog.LoadText(name => Godot.FileAccess.GetFileAsString("res://content/vs01/"+name));
         Catalog=result.Catalog; ContentError=string.Join("\n",result.Errors);

@@ -97,6 +97,19 @@ text="WASD 移动    J 轻击    K 蓄力重击    L 防御    Space 闪避    E
 theme_override_font_sizes/font_size=18
 
 
+[node name="SkipStorySpar" type="Button" parent="Hud"]
+visible=false
+layout_mode=1
+anchor_left=1.0
+anchor_top=1.0
+anchor_right=1.0
+anchor_bottom=1.0
+offset_left=-200.0
+offset_top=-66.0
+offset_right=-32.0
+offset_bottom=-18.0
+text="跳过 · Esc"
+
 [node name="Prepare" type="Control" parent="."]
 layout_mode=1
 anchors_preset=15

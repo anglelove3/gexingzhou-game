@@ -5,6 +5,8 @@
   "hey.stay": {"Speaker":"Hey哥","Lines":["你把手机收进兜里。两个人站着，聊了两句没什么要紧的事。","再站会儿呗。又不差这一会儿。"],"LineMetadata":[{"Kind":"Narration"},{"Kind":"Spoken"}]},
   "hey.phone": {"Speaker":"葛行舟","Lines":["屏幕又卡了一下。你点开消息，没看见新东西。","行，你忙，汤店见。"],"LineMetadata":[{"Kind":"Narration"},{"Speaker":"Hey哥","Kind":"Spoken"}]},
   "hey.leave": {"Speaker":"Hey哥","Lines":["行，先去吧。回头有空再来。"]},
+  "hey.spar.invite": {"Speaker":"Hey哥","Lines":["旁边有人练拳呢，手痒就去搭两手。点到为止，别让汤凉了。"]},
+  "hey.spar.end": {"Speaker":"Hey哥","Lines":["行了，收手。去吧，汤店见。"]},
   "soup.start": {"Speaker":"张大炮","Lines":["来来，还是那个味。你这身打扮，老板差点以为店里来了个讨债的。","怎么样，葛大爷？读书、旅行、音乐……你这人生履历，比我的菜单长。","别看手机了。问你最近怎么样，又不是问你手机怎么样。"]},
   "soup.eat": {"Speaker":"张大炮","Lines":["行，先吃。你这人嘛，嘴硬的时候，胃最诚实。","这一口汤，热得你说不出话。忽然想起那年网吧包夜出来的清晨。"],"LineMetadata":[{"Kind":"Spoken"},{"Kind":"Narration"}]},
   "soup.set_chopsticks": {"Speaker":"张大炮","Lines":["哟，葛大爷还会伺候人了？……谢谢啊。","他接过筷子，轻轻碰了一下碗沿。热气升起来，你们一时都没说话。"],"LineMetadata":[{"Kind":"Spoken"},{"Kind":"Narration"}]},
