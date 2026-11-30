@@ -21,6 +21,17 @@ public partial class CombatDemo : Control
     private Action? storySparFinished;
     private Vector2 storySparOrigin;
     private int storySparRemaining;
+    private CombatBounds? streetDuelBounds;
+    private Func<(Vector2 Origin, Vector2 Scale)>? streetProjection;
+    private bool streetDuelSweepHit;
+    public string StreetDuelFeedback => Match!.Result switch
+    {
+        CombatResult.Running => "street.duel.exit",
+        _ when streetDuelSweepHit => "street.duel.sweep",
+        _ when Match.Statistics.Blocks > 0 => "street.duel.block",
+        CombatResult.Won => "street.duel.win",
+        _ => "street.duel.loss"
+    };
     private readonly HashSet<Key> held = new(), suppressed = new();
     private CombatInput pendingInput;
     private const string Prep = "Prepare/Panel/Scroll/Content/";
@@ -32,6 +43,13 @@ public partial class CombatDemo : Control
     public void ConfigureStorySpar(Vector2 origin, Action finished)
     {
         storySparOrigin = new Vector2(Mathf.Clamp(origin.X, 235, 1030), Mathf.Clamp(origin.Y, 430, 584));
+        storySparFinished = finished;
+    }
+
+    public void ConfigureStreetDuel(CombatBounds bounds, Func<(Vector2 Origin, Vector2 Scale)> projection, Action finished)
+    {
+        streetDuelBounds = bounds;
+        streetProjection = projection;
         storySparFinished = finished;
     }
 
@@ -69,21 +87,35 @@ public partial class CombatDemo : Control
     {
         Progress = CombatProgress.New(Catalog);
         attemptProgress = Progress;
-        Match = new(Catalog, Progress, "a1");
-        Match.Player.X = storySparOrigin.X;
-        Match.Player.Y = storySparOrigin.Y;
+        Match = new(Catalog, Progress, "a1", movementBounds: streetDuelBounds);
         var opponent = Match.Enemies.Single();
-        opponent.X = storySparOrigin.X + 56;
-        opponent.Y = storySparOrigin.Y;
+        if (streetDuelBounds is { } bounds)
+        {
+            Match.Player.X = bounds.Left + 64;
+            opponent.X = bounds.Right - 64;
+            Match.Player.Y = opponent.Y = (bounds.Top + bounds.Bottom) / 2;
+            arena.FootBoundary = new Rect2((float)bounds.Left, (float)bounds.Top,
+                (float)(bounds.Right - bounds.Left), (float)(bounds.Bottom - bounds.Top));
+        }
+        else
+        {
+            Match.Player.X = storySparOrigin.X;
+            Match.Player.Y = opponent.Y = storySparOrigin.Y;
+            opponent.X = storySparOrigin.X + 56;
+        }
         arena.DrawCourt = false;
         arena.Match = Match;
         GetNode<Control>("Letterbox").Hide();
-        GetNode<Control>("Hud/Top").Hide();
-        GetNode<Label>("Hud/Hint").Text = "WASD 走位    L 格挡    J 还拳";
+        GetNode<Control>("Hud/Top").Visible = streetDuelBounds.HasValue;
+        if (streetDuelBounds.HasValue) BindFightBars();
+        GetNode<Label>("Hud/Hint").Text = streetDuelBounds.HasValue
+            ? "WASD 走位    L 格挡    J 连击    K 蓄力 / 接低扫    Space 闪避"
+            : "WASD 走位    L 格挡    J 还拳";
         var hint = GetNode<Label>("Hud/Wave");
         hint.AddThemeConstantOverride("outline_size", 5);
         hint.AddThemeColorOverride("font_outline_color", new Color(.04f, .05f, .03f, .9f));
         var skip = GetNode<Button>("Hud/SkipStorySpar");
+        if (streetDuelBounds.HasValue) skip.Text = "结束 · Esc";
         skip.Pressed += FinishStorySpar;
         skip.Show();
         storySparRemaining = StorySparFrames;
@@ -97,11 +129,17 @@ public partial class CombatDemo : Control
 
     private void FinishStorySpar()
     {
-        if (storySparFinished is not { } finished || storySparRemaining == 0) return;
+        if (storySparFinished is not { } finished || Screen != "fight") return;
         storySparRemaining = 0;
         ChangeScreen("story-return");
         audio.BeginShutdown();
         finished();
+    }
+
+    private void BindFightBars()
+    {
+        GetNode<ProgressBar>("Hud/Top/Content/Health").AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color(.57f, .72f, .39f) });
+        GetNode<ProgressBar>("Hud/Top/Content/Stamina").AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color(.86f, .65f, .29f) });
     }
 
     private void BindUi()
@@ -109,8 +147,7 @@ public partial class CombatDemo : Control
         var panel = GetNode<PanelContainer>("Prepare/Panel");
         var style = (StyleBoxFlat)panel.GetThemeStylebox("panel").Duplicate();
         style.ContentMarginTop = 70; style.ContentMarginBottom = 108; panel.AddThemeStyleboxOverride("panel", style);
-        GetNode<ProgressBar>("Hud/Top/Content/Health").AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color(.57f, .72f, .39f) });
-        GetNode<ProgressBar>("Hud/Top/Content/Stamina").AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color(.86f, .65f, .29f) });
+        BindFightBars();
         GetNode<Label>("Hud/Wave").AddThemeConstantOverride("outline_size", 5);
         GetNode<Label>("Hud/Wave").AddThemeColorOverride("font_outline_color", new Color(.04f, .05f, .03f, .9f));
         GetNode<Button>(PrepActions + "Start").Pressed += () => StartWave();
@@ -341,7 +378,8 @@ public partial class CombatDemo : Control
         }
         if (Screen == "prepare" && code == Key.I) { GetNode<Button>(Prep + "Equipment/" + Progress.Equipment["weapon"]).GrabFocus(); return; }
         if (Screen != "fight" || !focused || suppressed.Contains(code) || !CombatKeys.Contains(code)) return;
-        if (storySparFinished != null && code is not (Key.W or Key.A or Key.S or Key.D or Key.Up or Key.Down or Key.Left or Key.Right or Key.J or Key.L))
+        if (storySparFinished != null && (code is Key.Q or Key.E or Key.R ||
+            !streetDuelBounds.HasValue && code is Key.K or Key.Space))
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -386,13 +424,21 @@ public partial class CombatDemo : Control
             if (storySparFinished != null)
             {
                 PlayEvents(Match.Events);
-                foreach (var fighter in Match.Enemies.Append(Match.Player))
+                if (streetDuelBounds.HasValue)
                 {
-                    fighter.X = Math.Clamp(fighter.X, storySparOrigin.X - 128, storySparOrigin.X + 144);
-                    fighter.Y = Math.Clamp(fighter.Y, storySparOrigin.Y - 38, storySparOrigin.Y + 38);
+                    streetDuelSweepHit |= Match.Events.Any(ev => ev.SourceId == "player" && ev.MoveId == "sweep" && ev.Kind is "hit" or "down");
+                    if (Match.Result != CombatResult.Running) FinishStorySpar();
                 }
-                if (Match.Result != CombatResult.Running || storySparRemaining == 1) FinishStorySpar();
-                else storySparRemaining--;
+                else
+                {
+                    foreach (var fighter in Match.Enemies.Append(Match.Player))
+                    {
+                        fighter.X = Math.Clamp(fighter.X, storySparOrigin.X - 128, storySparOrigin.X + 144);
+                        fighter.Y = Math.Clamp(fighter.Y, storySparOrigin.Y - 38, storySparOrigin.Y + 38);
+                    }
+                    if (Match.Result != CombatResult.Running || storySparRemaining == 1) FinishStorySpar();
+                    else storySparRemaining--;
+                }
                 continue;
             }
             if (Match.Result != CombatResult.Running)
@@ -447,8 +493,17 @@ public partial class CombatDemo : Control
         arena.Animating = focused && (Screen is "fight" or "finish") && !settings.IsOpen && !choices.IsOpen;
         arena.ReducedMotion = session.Options.ReducedMotion;
         if (Theme.DefaultFontSize != session.Options.SubtitleSize) Theme = session.CreateUiTheme();
-        arena.Scale = Vector2.One * Math.Min(Size.X / 1280, Size.Y / 720);
-        arena.Position = (Size - new Vector2(1280, 720) * arena.Scale) / 2 + arena.CameraOffset * arena.Scale;
+        if (streetProjection is { } project)
+        {
+            var (origin, scale) = project();
+            arena.Position = origin;
+            arena.Scale = scale;
+        }
+        else
+        {
+            arena.Scale = Vector2.One * Math.Min(Size.X / 1280, Size.Y / 720);
+            arena.Position = (Size - new Vector2(1280, 720) * arena.Scale) / 2 + arena.CameraOffset * arena.Scale;
+        }
         if (Screen == "prepare")
         {
             var footer = GetNode<Control>("Prepare/Footer");
@@ -460,7 +515,7 @@ public partial class CombatDemo : Control
             if (Math.Abs(style.ContentMarginBottom - height - 36) > .1) style.ContentMarginBottom = height + 36;
         }
         if (Match == null) return;
-        if (storySparFinished != null)
+        if (storySparFinished != null && !streetDuelBounds.HasValue)
         {
             GetNode<Label>("Hud/Wave").Text = $"试两招 · 点到为止\n{(int)Math.Ceiling(storySparRemaining / 60d)} 秒";
             return;
@@ -476,7 +531,8 @@ public partial class CombatDemo : Control
             ? "\n扫倒后先横移，快拳手再起手时继续走位。" : "";
         var challengeHint = challenge != null ? "\n连战 · 生命继承 / 耐力逐波回满" : "";
         var waveHint = GetNode<Label>("Hud/Wave");
-        waveHint.Text = wave.Name + "\n" + WaveInstruction(wave) + positioningHint + challengeHint;
+        waveHint.Text = streetDuelBounds.HasValue ? "街边对练\n看清起手，再还拳。" :
+            wave.Name + "\n" + WaveInstruction(wave) + positioningHint + challengeHint;
         if (wave.Id == "c1")
         {
             var top = GetNode<Control>("Hud/Top").GetGlobalRect().End.Y;

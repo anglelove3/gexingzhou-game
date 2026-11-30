@@ -32,7 +32,8 @@ public sealed class CombatMatch
     public bool IsSidestepping(CombatFighter fighter) => laneTargetY.HasValue && TickCount >= laneMoveAt &&
         fighter.Enemy?.Id == "roamer" && fighter.State == CombatState.Idle;
 
-    public CombatMatch(CombatCatalog catalog, CombatProgress progress, string waveId, int? initialHealth = null, int? randomSeed = null)
+    public CombatMatch(CombatCatalog catalog, CombatProgress progress, string waveId, int? initialHealth = null, int? randomSeed = null,
+        CombatBounds? movementBounds = null)
     {
         if (progress.Validate(catalog) is { } error) throw new ArgumentException(error);
         if (!progress.CanEnter(waveId, catalog)) throw new ArgumentException("波次尚未解锁。");
@@ -60,6 +61,14 @@ public sealed class CombatMatch
             e.Facing = -1; e.RoamSide = i % 2 == 0 ? 1 : -1;
             if (type.Id == "guard") e.SetGuard(true);
             Enemies.Add(e);
+        }
+        if (movementBounds is { } bounds)
+        {
+            foreach (var fighter in Enemies.Append(Player))
+            {
+                fighter.MovementBounds = bounds;
+                fighter.ClampPosition();
+            }
         }
     }
 

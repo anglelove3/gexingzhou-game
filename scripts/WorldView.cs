@@ -46,9 +46,10 @@ public partial class WorldView : Node2D
         var name=key switch{"entry"=>"EntryAnchor","exit"=>"ExitAnchor","stand"=>"StandAnchor","safe"=>"SafeAnchor","memory_return"=>"MemoryReturnAnchor","seat"=>"SeatAnchor",_=>throw new InvalidOperationException("未知锚点："+key)};
         return SceneBindings.Require<Marker2D>(this,"Navigation/Anchors/"+name);
     }
-    public void RefreshQuestActors(WorldSnapshot snapshot)
+    public void RefreshQuestActors(WorldSnapshot snapshot, bool streetDuelActive = false)
     {
         GetTarget("cannon")?.SetActive(SceneId=="community_gate"&&snapshot.InvitationState.CarArrived&&snapshot.Stage<=SliceStage.InvitationResolved);
+        GetTarget("street-duel")?.SetActive(snapshot.Stage == SliceStage.SliceComplete && !streetDuelActive);
     }
     public void ShowCandyHandover()
     {

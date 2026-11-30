@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/WorldView.cs" id="World"]
 [ext_resource type="Texture2D" path="res://assets/art/vs01-v7-street/street-background-aligned.png" id="Bg"]
@@ -21,6 +21,7 @@
 [ext_resource type="Texture2D" path="res://assets/art/vs01-v7-street/wall-paint.png" id="WallPaintArt"]
 [ext_resource type="Texture2D" path="res://assets/art/vs01-v7-street/laundry-rack.png" id="LaundryArt"]
 [ext_resource type="Texture2D" path="res://assets/art/vs01-v7-street/street-stool.png" id="StoolArt"]
+[ext_resource type="Texture2D" path="res://assets/art/combat-v1/opponent-poses-v2.png" id="DuelOpponent"]
 
 [sub_resource type="ShaderMaterial" id="BackdropRegistration"]
 shader=ExtResource("Registration")
@@ -128,6 +129,40 @@ texture=ExtResource("ResidentSouthArt")
 flip_h=true
 [node name="Waypoint" type="Marker2D" parent="DepthLayers/Actors/ResidentSouth"]
 position=Vector2(220,0)
+
+[node name="StreetDuel" type="Node2D" parent="DepthLayers/Actors"]
+position=Vector2(596,505)
+script=ExtResource("Target")
+Id="street-duel"
+Caption="街边对练 · 快拳手"
+ActionId="street.duel"
+IsActive=false
+InteractionRegion=Rect2(-24,-12,48,24)
+
+[node name="GroundShadow" type="Polygon2D" parent="DepthLayers/Actors/StreetDuel"]
+z_index=-1
+color=Color(0.025,0.03,0.02,0.3)
+polygon=PackedVector2Array(-21,0,-15,-3.5,0,-5,15,-3.5,21,0,15,3.5,0,5,-15,3.5)
+
+[node name="Artwork" type="Sprite2D" parent="DepthLayers/Actors/StreetDuel"]
+scale=Vector2(-0.466667,0.466667)
+texture=ExtResource("DuelOpponent")
+centered=false
+offset=Vector2(-190.5,-316)
+region_enabled=true
+region_rect=Rect2(0,0,362,362)
+
+[node name="Marker" type="Label" parent="DepthLayers/Actors/StreetDuel"]
+offset_left=-35.0
+offset_top=-141.0
+offset_right=35.0
+offset_bottom=-116.0
+mouse_filter=2
+theme_override_colors/font_color=Color(1,0.9,0.68,1)
+theme_override_colors/font_outline_color=Color(0.07,0.07,0.05,0.95)
+theme_override_constants/outline_size=4
+text="对练"
+horizontal_alignment=1
 
 [node name="Props" type="Node2D" parent="DepthLayers"]
 y_sort_enabled=true

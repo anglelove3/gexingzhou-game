@@ -28,6 +28,7 @@ public partial class MainView : Control
     private Label prompt=null!;private Label status=null!;private SubViewport viewport=null!;
     private WorldDisplayController display=null!;private bool heardVoice,heardRing;private double noticeSeconds;
     private CombatDemo? storySpar;
+    private static readonly Rect2 StreetDuelArea = new(440, 458, 220, 94);
     public override void _Ready()
     {
         try
@@ -115,7 +116,7 @@ public partial class MainView : Control
         var hintLines=Math.Max(1,(int)Math.Ceiling(hintFont.GetStringSize(prompt.Text,fontSize:hintSize).X/Math.Max(1,Size.X-60)));
         prompt.OffsetTop=-20-Math.Max(48,hintLines*hintFont.GetHeight(hintSize)+12);
         var guidance=GetNode<Label>("HUD/Guidance");guidance.OffsetBottom=prompt.OffsetTop-8;guidance.OffsetTop=guidance.OffsetBottom-hintFont.GetHeight(hintSize)-12;
-        World.RefreshQuestActors(s.Snapshot);
+        World.RefreshQuestActors(s.Snapshot, storySpar?.Name == "StreetDuel");
         Guidance.Refresh();
         var pauseButton=GetNode<Button>("HUD/PauseButton");pauseButton.Visible=CanPause;pauseButton.Disabled=!CanPause;
         GetNode<Button>("HUD/JournalButton").Disabled=!CanOpenJournal;
@@ -139,6 +140,8 @@ public partial class MainView : Control
             if(s.Snapshot.Stage==SliceStage.CandyHeyPending)ShowDialogue("hey.delivery",()=>{if(s.TryDispatch(new(target.ActionId,"delivered","hey-1")).Applied){World.ShowCandyHandover();Audio.PlayCue(AudioCue.Candy);}OfferHey();});
             else if(s.Snapshot.Stage>=SliceStage.CandyHeyDelivered)OfferHey();else ShowNotice("Hey哥","先去小区门口找张大炮吧。");
         }
+        else if (target.ActionId == "street.duel" && s.Snapshot.Stage == SliceStage.SliceComplete)
+            ShowDialogue("street.duel.intro", BeginStreetDuel);
         else if(target.ActionId=="soup.meet")
         {
             if(s.Snapshot.Stage<SliceStage.CandyHeyDelivered){ShowNotice("桌边","先把张大炮托你的喜糖交给Hey哥。");return;}
@@ -190,18 +193,51 @@ public partial class MainView : Control
     private void BeginStorySpar()
     {
         var session = GetNode<GameSession>("/root/GameSession");
-        if (storySpar != null || session.Flow != FlowState.Field || session.Snapshot.Stage != SliceStage.CandyHeyDelivered) return;
+        if (session.Snapshot.Stage != SliceStage.CandyHeyDelivered) return;
+        var fit = Math.Min(Size.X / 1280, Size.Y / 720);
+        var origin = (WorldToUi(World.Player.Position) - (Size - new Vector2(1280, 720) * fit) / 2) / fit;
+        BeginPractice("StorySpar", (spar, finished) => spar.ConfigureStorySpar(origin, finished));
+    }
+
+    private void BeginStreetDuel()
+    {
+        var session = GetNode<GameSession>("/root/GameSession");
+        if (session.Snapshot.Stage != SliceStage.SliceComplete || World.SceneId != "convenience_street") return;
+        var area = StreetDuelArea;
+        var corners = new Position2[] { new(area.Position.X, area.Position.Y), new(area.End.X, area.Position.Y),
+            new(area.End.X, area.End.Y), new(area.Position.X, area.End.Y) };
+        var nav = World.Navigation;
+        var blocked = nav.Obstacles.Any(poly => poly.Any(point => area.HasPoint(new Vector2(point.X, point.Y)))) ||
+            corners.SelectMany((corner, index) => corners.Skip(index + 1).Select(other => (corner, other)))
+                .Any(pair => !NavigationGeometry.CanTraverse(nav, pair.corner, pair.other));
+        if (blocked)
+        {
+            ShowNonBlockingNotice("街边对练", "这块地现在站不开，过会儿再来吧。");
+            return;
+        }
+        BeginPractice("StreetDuel", (spar, finished) => spar.ConfigureStreetDuel(
+            new CombatBounds(area.Position.X, area.Position.Y, area.End.X, area.End.Y), ProjectStreetDuel, finished));
+    }
+
+    private (Vector2 Origin, Vector2 Scale) ProjectStreetDuel()
+    {
+        var origin = WorldToUi(Vector2.Zero);
+        return (origin, (WorldToUi(new Vector2(100, 100)) - origin) / 100);
+    }
+
+    private void BeginPractice(string name, Action<CombatDemo, Action> configure)
+    {
+        var session = GetNode<GameSession>("/root/GameSession");
+        if (storySpar != null || session.Flow != FlowState.Field) return;
         var scene = session.GetScene("res://scenes/combat/CombatDemo.tscn");
         if (scene == null)
         {
-            ShowNonBlockingNotice("试两招", "对练暂时进不去，可以接着去汤店。");
+            ShowNonBlockingNotice("对练", "对练暂时进不去，可以接着在街上走走。");
             return;
         }
-        var fit = Math.Min(Size.X / 1280, Size.Y / 720);
-        var origin = (WorldToUi(World.Player.Position) - (Size - new Vector2(1280, 720) * fit) / 2) / fit;
         var spar = scene.Instantiate<CombatDemo>();
-        spar.Name = "StorySpar";
-        spar.ConfigureStorySpar(origin, () => EndStorySpar(spar));
+        spar.Name = name;
+        configure(spar, () => EndStorySpar(spar));
         storySpar = spar;
         session.Flow = FlowState.Transition;
         World.Player.SetInputLocked(true);
@@ -225,8 +261,8 @@ public partial class MainView : Control
         GetNode<Control>("HUD").Show();
         Audio.SetPaused(false);
         GetNode<GameSession>("/root/GameSession").Flow = FlowState.Field;
-        if (showDialogue) ShowDialogue("hey.spar.end");
-        else ShowNonBlockingNotice("试两招", "对练暂时进不去，可以接着去汤店。");
+        if (showDialogue) ShowDialogue(spar.Name == "StreetDuel" ? spar.StreetDuelFeedback : "hey.spar.end");
+        else ShowNonBlockingNotice("对练", "对练暂时进不去，可以接着在街上走走。");
     }
     private void OpenSoupMeeting()
     {

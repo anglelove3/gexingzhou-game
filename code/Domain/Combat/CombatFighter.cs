@@ -1,6 +1,7 @@
 namespace GeXingzhou.Domain;
 
 public enum CombatState { Idle, Attack, Charging, Guard, Dodge, Hurt, Down, Rising, Recovery, Dead }
+public readonly record struct CombatBounds(double Left, double Top, double Right, double Bottom);
 public readonly record struct CombatInput(double MoveX = 0, double MoveY = 0, bool LightPressed = false,
     bool HeavyPressed = false, bool HeavyHeld = false, bool HeavyReleased = false, bool GuardHeld = false, bool DodgePressed = false,
     bool AreaPressed = false, bool GroundStompPressed = false, bool OpeningPalmsPressed = false);
@@ -32,6 +33,7 @@ public sealed class CombatFighter
     public int AttackCount { get; set; }
     public int RoamSide { get; set; } = 1;
     public bool IsMoving { get; private set; }
+    internal CombatBounds MovementBounds { get; set; } = new(92, 390, 1188, 624);
     public int RiposteRemaining { get; private set; }
     public bool AttackHasRiposte { get; private set; }
     public bool Protected => protectionFrames > 0 || State is CombatState.Down or CombatState.Rising or CombatState.Dead ||
@@ -79,7 +81,11 @@ public sealed class CombatFighter
         ClampPosition();
     }
 
-    public void ClampPosition() { X = Math.Clamp(X, 92, 1188); Y = Math.Clamp(Y, 390, 624); }
+    public void ClampPosition()
+    {
+        X = Math.Clamp(X, MovementBounds.Left, MovementBounds.Right);
+        Y = Math.Clamp(Y, MovementBounds.Top, MovementBounds.Bottom);
+    }
 
     public bool TryAttack(CombatMove move, int secondHitOffset = 0)
     {

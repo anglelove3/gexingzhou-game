@@ -260,8 +260,7 @@ public partial class SmokeHarness
                     var cannon=world.GetTarget("cannon")!;
                     Require(!cannon.Visible,"QuestActorActivation: cannon already visible");
                     var s=GetNode<GameSession>("/root/GameSession");s.AdvanceClock(65);
-                    var refresh=world.GetType().GetMethod("RefreshQuestActors");Require(refresh!=null,"QuestActorActivation: missing state binding");
-                    refresh!.Invoke(world,new object[]{s.Snapshot});
+                    world.RefreshQuestActors(s.Snapshot);
                     Require(cannon.Visible,"QuestActorActivation: cannon never arrived");
                 }
                 GD.Print("EDITABLE_WORLD_PASS "+file);

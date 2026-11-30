@@ -6,6 +6,7 @@ public partial class CombatArena : Node2D
 {
     private CombatMatch? match;
     public bool DrawCourt { get; set; } = true;
+    public Rect2 FootBoundary { get; set; }
     public CombatMatch? Match
     {
         get => match;
@@ -128,6 +129,7 @@ public partial class CombatArena : Node2D
         if (court == null) return;
         if (DrawCourt) DrawTextureRect(court, new Rect2(0, 0, 1280, 720), false);
         if (Match == null) return;
+        if (FootBoundary.HasArea()) DrawRect(FootBoundary, new Color(.93f, .85f, .59f, .5f), false, 1.5f, true);
         DrawAreaSkillRange(Match.Player);
         var (quickOffset, roamerOffset) = GetFourthWaveNameplateOffsets();
         var all = Match.Enemies.Append(Match.Player).OrderBy(f => f.Y).ThenBy(f => f.Id, StringComparer.Ordinal);
