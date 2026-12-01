@@ -62,10 +62,26 @@ public sealed class CombatMatch
 
     public CombatMatch(CombatCatalog catalog, CombatProgress progress, string waveId, int? initialHealth = null, int? randomSeed = null,
         CombatBounds? movementBounds = null)
+        : this(catalog, ResolveWave(catalog, progress, waveId), catalog.Stats(progress), initialHealth, randomSeed, movementBounds)
+    { }
+
+    private static CombatWave ResolveWave(CombatCatalog catalog, CombatProgress progress, string waveId)
     {
         if (progress.Validate(catalog) is { } error) throw new ArgumentException(error);
         if (!progress.CanEnter(waveId, catalog)) throw new ArgumentException("波次尚未解锁。");
-        Catalog = catalog; Wave = catalog.Wave(waveId);
+        return catalog.Wave(waveId);
+    }
+
+    public static CombatMatch CreateEvening(CombatCatalog catalog, EveningFight fight, CombatBounds? movementBounds = null)
+    {
+        var stats = catalog.EveningStats(fight);
+        return new(catalog, catalog.Wave(fight.WaveId), stats, null, null, movementBounds, fight.OpeningStamina(stats));
+    }
+
+    private CombatMatch(CombatCatalog catalog, CombatWave wave, CombatStats stats, int? initialHealth, int? randomSeed,
+        CombatBounds? movementBounds, double? initialStamina = null)
+    {
+        Catalog = catalog; Wave = wave;
         if (Wave.AreaSkill)
         {
             Statistics.AreaDoubleHits = 0;
@@ -81,7 +97,7 @@ public sealed class CombatMatch
             var random = randomSeed.HasValue ? new Random(randomSeed.Value) : new Random();
             rollCriticalPower = () => random.NextDouble() < Wave.CriticalChance ? Wave.CriticalMultiplier : 1;
         }
-        Player = new("player", "葛行舟", catalog.Stats(progress), 360, 480, initialHealth: initialHealth);
+        Player = new("player", "葛行舟", stats, 360, 480, initialHealth: initialHealth, initialStamina: initialStamina);
         for (int i = 0; i < Wave.Enemies.Length; i++)
         {
             var type = catalog.Enemies.First(e => e.Id == Wave.Enemies[i]);

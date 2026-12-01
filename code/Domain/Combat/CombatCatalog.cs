@@ -193,14 +193,19 @@ public sealed class CombatCatalog
     public int Level(int experience) => Math.Clamp(Levels.Count(x => experience >= x), 1, Levels.Length);
     public static int Damage(int attack, double power, int defense) => Math.Max(1, (int)Math.Floor(attack * power * 100 / (100 + defense) + .5));
 
-    public CombatStats Stats(CombatProgress p)
+    public CombatStats Stats(CombatProgress p) => EquippedStats(p.Experience, p.Equipment["weapon"], p.Equipment.Values);
+
+    public CombatStats EveningStats(EveningFight fight) =>
+        EquippedStats(0, fight.WeaponId, new[] { fight.WeaponId, "jacket", "trainers" });
+
+    private CombatStats EquippedStats(int experience, string weapon, IEnumerable<string> equipment)
     {
-        var b = BaseStats(p.Experience);
-        var items = p.Equipment.Values.Select(Item).ToArray();
+        var b = BaseStats(experience);
+        var items = equipment.Select(Item).ToArray();
         return new(b.Health + items.Sum(i => i.Health), b.Attack + items.Sum(i => i.Attack),
             b.Defense + items.Sum(i => i.Defense), b.Stamina + items.Sum(i => i.Stamina),
             b.Recovery + items.Sum(i => i.Recovery), b.MoveSpeed * items.Aggregate(1d, (v, i) => v * i.Move),
-            b.DodgeSeconds + items.Sum(i => i.DodgeAdjustment), Item(p.Equipment["weapon"]));
+            b.DodgeSeconds + items.Sum(i => i.DodgeAdjustment), Item(weapon));
     }
 
     public CombatStats BaseStats(int experience)

@@ -6,9 +6,15 @@ public partial class InteractionController : Node
     public string Prompt {get;private set;}="";
     private InteractionPolicy policy=null!;private readonly Interaction2DPolicy depthPolicy=new();
     private string? selected;private double elapsed;
+    private MainView? main;
     public string? SelectedId=>selected;
     private Vector2 InteractionPoint(Interactable target)=>target is BenchView bench?bench.StandAnchor.GlobalPosition:target.NearestInteractionPoint(Player.GlobalPosition);
-    public override void _Ready(){var p=GetNode<GameSession>("/root/GameSession").Catalog!.Parameters;policy=new((float)p["interact.radius"],(float)p["interact.hysteresis"],p["interact.repeat_guard"]);}
+    public override void _Ready()
+    {
+        var p=GetNode<GameSession>("/root/GameSession").Catalog!.Parameters;
+        policy=new((float)p["interact.radius"],(float)p["interact.hysteresis"],p["interact.repeat_guard"]);
+        for(Node? node=GetParent();node!=null;node=node.GetParent())if(node is MainView owner){main=owner;break;}
+    }
     private bool Reachable(WorldView world,Interactable target)
     {
         if(world.Mode==WorldMode.Depth2D){
@@ -25,19 +31,22 @@ public partial class InteractionController : Node
         var session=GetNode<GameSession>("/root/GameSession");
         if(Player==null||session.Flow!=FlowState.Field){Prompt="";selected=null;return;}
         elapsed+=delta;var world=(WorldView)GetParent();
-        var targets=world.GetTargets().Where(t=>t.IsInsideTree()&&t.IsActive&&t.IsVisibleInTree()).ToArray();
+        var targets=world.GetTargets().Where(Available).ToArray();
         if(world.Mode==WorldMode.Depth2D)
             selected=depthPolicy.Select(targets.Select(t=>{var p=world.ToLocal(InteractionPoint(t));return new Interaction2DCandidate(t.Id,new(p.X,p.Y),Reachable(world,t));}).ToArray(),selected,new(Player.Position.X,Player.Position.Y));
         else
             selected=policy.Select(targets.Select(t=>new InteractionCandidate(t.Id,t.GlobalPosition.X,Reachable(world,t))).ToArray(),selected,Player.GlobalPosition.X);
-        Prompt=selected==null?(world.Mode==WorldMode.Depth2D?"WASD / 方向键探索 · Shift 加快":"A/D 移动 · Shift 加快"):"E · "+targets.First(t=>t.Id==selected).Caption;
+        Prompt=selected==null?(world.Mode==WorldMode.Depth2D?"WASD / 方向键探索 · Shift 加快":"A/D 移动 · Shift 加快"):
+            "E · "+Caption(targets.First(t=>t.Id==selected));
     }
+    private string? Caption(Interactable target) => main?.IsNeighborhoodEvening==true ? main.EveningCaption(target) : target.Caption;
+    private bool Available(Interactable target) => target.IsInsideTree()&&target.IsActive&&target.IsVisibleInTree()&&Caption(target)!=null;
     public override void _UnhandledInput(InputEvent ev)
     {
         if(ev is InputEventKey{Pressed:true,Echo:false} key&&key.PhysicalKeycode==Key.E&&selected!=null)
         {
             var session=GetNode<GameSession>("/root/GameSession");var world=(WorldView)GetParent();
-            var target=world.GetTargets().FirstOrDefault(t=>t.Id==selected&&t.IsActive&&t.IsVisibleInTree());
+            var target=world.GetTargets().FirstOrDefault(t=>t.Id==selected&&Available(t));
             if(target!=null&&session.Flow==FlowState.Field&&Reachable(world,target)&&
                 (world.Mode==WorldMode.Depth2D?depthPolicy.TryActivate(selected,elapsed):policy.TryActivate(selected,elapsed)))
             {target.TryInteract(session);GetViewport().SetInputAsHandled();}

@@ -7,7 +7,7 @@ public partial class ObservationController : Node
     public void Configure(MainView owner)
     {main=owner;hover=SceneBindings.Require<Control>(main,"ObservationHover");outline=hover.GetNode<Line2D>("Outline");title=hover.GetNode<Label>("Title");}
     private bool Available()=>GodotObject.IsInstanceValid(main)&&GodotObject.IsInstanceValid(main.World)&&(main.World.SceneId is "soup_shop" or "community_gate" or "convenience_street")&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&!main.SoupSeat.IsActing&&!main.Rest.IsActive;
-    public bool CanObserve(ObservationHotspot target)=>Available()&&GodotObject.IsInstanceValid(target)&&main.World.GetTargets().Contains(target)&&target.IsInsideTree()&&target.IsActive&&target.IsVisibleInTree()&&!target.HasMeta("binding_error");
+    public bool CanObserve(ObservationHotspot target)=>Available()&&GodotObject.IsInstanceValid(target)&&main.World.GetTargets().Contains(target)&&target.IsInsideTree()&&target.IsActive&&target.IsVisibleInTree()&&!target.HasMeta("binding_error")&&(!main.IsNeighborhoodEvening||main.EveningCaption(target)!=null);
     public bool TryObserve(ObservationHotspot target)
     {
         if(!CanObserve(target))return false;
@@ -41,7 +41,7 @@ public partial class ObservationController : Node
         if(main==null)return;
         var point=hasPointer?pointer:main.GetViewport().GetMousePosition();var target=Hit(point);hover.Visible=target!=null;if(target==null)return;
         var points=target.OutlineWorld().Select(main.WorldToUi).ToArray();outline.Points=points;
-        title.Text=target.Caption+" · 点击看看";
+        title.Text=main.IsNeighborhoodEvening ? main.EveningCaption(target)! : target.Caption+" · 点击看看";
         var x=Math.Clamp(points.Min(p=>p.X),12,Math.Max(12,main.Size.X-240));
         var y=Math.Clamp(points.Min(p=>p.Y)-30,12,main.Size.Y-40);title.Position=new(x,y);
     }

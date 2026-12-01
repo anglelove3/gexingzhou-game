@@ -18,7 +18,7 @@ public partial class SceneFlow : Node
             var half=s.Options.FadeDuration/2;var tween=CreateTween();tween.TweenProperty(fade,"color:a",1f,half);await ToSignal(tween,Tween.SignalName.Finished);
             success=sceneId=="memory_soup_table"?Main.EnterMemoryView():Main.CommitWorld(candidate!,position);
             if(success)candidate=null;
-            if(success)s.UpdateScene(sceneId,position);
+            if(success&&!Main.IsNeighborhoodEvening)s.UpdateScene(sceneId,position);
             Main.MoveChild(fade,Main.GetChildCount()-1);tween=CreateTween();tween.TweenProperty(fade,"color:a",0f,half);await ToSignal(tween,Tween.SignalName.Finished);
             return new(success,success?null:"missing_scene");
         }

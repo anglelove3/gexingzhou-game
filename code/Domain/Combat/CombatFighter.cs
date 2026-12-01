@@ -62,11 +62,14 @@ public sealed class CombatFighter
     private bool confirmedHit;
     private readonly HashSet<string> struck = new(StringComparer.Ordinal);
 
-    public CombatFighter(string id, string name, CombatStats stats, double x, double y, CombatEnemy? enemy = null, int? initialHealth = null)
+    public CombatFighter(string id, string name, CombatStats stats, double x, double y, CombatEnemy? enemy = null,
+        int? initialHealth = null, double? initialStamina = null)
     {
         Id = id; Name = name; Stats = stats; X = x; Y = y; Enemy = enemy;
-        Health = initialHealth ?? stats.Health; Stamina = stats.Stamina;
+        Health = initialHealth ?? stats.Health; Stamina = initialStamina ?? stats.Stamina;
         if (Health <= 0 || Health > stats.Health) throw new ArgumentOutOfRangeException(nameof(initialHealth));
+        if (!double.IsFinite(Stamina) || Stamina < 0 || Stamina > stats.Stamina)
+            throw new ArgumentOutOfRangeException(nameof(initialStamina));
     }
 
     public static CombatFighter FromEnemy(string id, CombatEnemy enemy, double x, double y) =>

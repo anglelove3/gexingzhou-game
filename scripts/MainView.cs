@@ -18,8 +18,8 @@ public partial class MainView : Control
     public PauseController Pause {get;private set;}=null!;
     public SliceEndController SliceEnd {get;private set;}=null!;
     public JournalController Journal {get;private set;}=null!;
-    public bool CanOpenJournal=>!HasMeta("binding_error")&&GodotObject.IsInstanceValid(World)&&World.IsInsideTree()&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&Memory==null&&!Rest.IsActive&&!SoupSeat.IsActive&&!Phone.IsOpen&&!Dialogue.IsOpen&&!Choices.IsOpen&&!Pause.IsOpen&&!Settings.IsOpen&&!SliceEnd.IsOpen;
-    public bool CanPause=>World!=null&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&!Rest.IsActive&&!SoupSeat.IsActive&&!Phone.IsOpen&&!Dialogue.IsOpen&&!Choices.IsOpen&&Memory==null;
+    public bool CanOpenJournal=>!IsNeighborhoodEvening&&!HasMeta("binding_error")&&GodotObject.IsInstanceValid(World)&&World.IsInsideTree()&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&Memory==null&&!Rest.IsActive&&!SoupSeat.IsActive&&!Phone.IsOpen&&!Dialogue.IsOpen&&!Choices.IsOpen&&!Pause.IsOpen&&!Settings.IsOpen&&!SliceEnd.IsOpen;
+    public bool CanPause=>!IsNeighborhoodEvening&&World!=null&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&!Rest.IsActive&&!SoupSeat.IsActive&&!Phone.IsOpen&&!Dialogue.IsOpen&&!Choices.IsOpen&&Memory==null;
     public Position2 SafeSavePosition=>GetNode<GameSession>("/root/GameSession").Snapshot.SceneId=="memory_soup_table"?
         GetNode<GameSession>("/root/GameSession").Snapshot.PlayerPosition:
         SoupSeat?.IsActive==true?SoupSeat.SavePosition:Rest?.IsActive==true?Rest.SavePosition:new(World.Player.Position.X,World.Player.Position.Y);
@@ -27,6 +27,7 @@ public partial class MainView : Control
     public int PaymentFeedbackCount {get;private set;}
     private Label prompt=null!;private Label status=null!;private SubViewport viewport=null!;
     private WorldDisplayController display=null!;private bool heardVoice,heardRing;private double noticeSeconds;
+    private float noticeTop, noticeHeight;
     private CombatDemo? storySpar;
     private static readonly Rect2 StreetDuelArea = new(440, 458, 220, 94);
     public override void _Ready()
@@ -49,12 +50,13 @@ public partial class MainView : Control
             SliceEnd=SceneBindings.Require<SliceEndController>(this,"SliceEnd");SliceEnd.Configure(this);
             Journal=SceneBindings.Require<JournalController>(this,"Journal");Journal.Configure(this);
             SceneBindings.Require<Button>(this,"HUD/JournalButton").Pressed+=()=>Journal.Open();
-            SceneBindings.Require<Button>(this,"HUD/PauseButton").Pressed+=()=>Pause.Open();
+            SceneBindings.Require<Button>(this,"HUD/PauseButton").Pressed+=()=>{if(IsNeighborhoodEvening)OpenEveningPause();else Pause.Open();};
             SceneFlow=SceneBindings.Require<SceneFlow>(this,"SceneFlow");SceneFlow.Main=this;
             status=SceneBindings.Require<Label>(this,"HUD/TaskCard/TaskText");
             SceneBindings.Require<Button>(this,"HUD/TaskFold").Pressed+=()=>goalExpanded=!goalExpanded;
             prompt=SceneBindings.Require<Label>(this,"HUD/InteractionHint");
-            SceneBindings.Require<Label>(this,"Notice");
+            var notice=SceneBindings.Require<Label>(this,"Notice");
+            noticeTop=notice.OffsetTop;noticeHeight=notice.OffsetBottom-notice.OffsetTop;
             if(FindChildren("*","",true,false).Any(n=>n.HasMeta("binding_error")))
                 throw new InvalidOperationException("界面或世界引用不完整，请查看场景错误提示。");
             var s=GetNode<GameSession>("/root/GameSession");var candidate=s.PendingRestore??s.Snapshot;
@@ -82,8 +84,9 @@ public partial class MainView : Control
     }
     public override void _Process(double delta)
     {
-        var s=GetNode<GameSession>("/root/GameSession");s.AdvanceClock(delta);
-        noticeSeconds=Math.Max(0,noticeSeconds-delta);GetNode<Label>("Notice").Visible=noticeSeconds>0;
+        var s=GetNode<GameSession>("/root/GameSession");
+        if(!IsNeighborhoodEvening)s.AdvanceClock(delta);
+        noticeSeconds=Math.Max(0,noticeSeconds-delta);
         var invitation=s.Snapshot.InvitationState;
         if(invitation.VoiceReceived&&!heardVoice)Audio.PlayCue(AudioCue.PhoneMessage);
         if(invitation.PhoneRinging&&!heardRing)Audio.PlayCue(AudioCue.PhoneRing);
@@ -95,13 +98,13 @@ public partial class MainView : Control
         else if(World.Interactions.Prompt.StartsWith("E"))prompt.Text=World.Interactions.Prompt;
         else
         {
-            prompt.Text=World.Interactions.Prompt+" · Tab 手机 · J 今日记事";
+            prompt.Text=World.Interactions.Prompt+(IsNeighborhoodEvening?" · Esc 当晚菜单":" · Tab 手机 · J 今日记事");
             if(s.Options.Assistance)prompt.Text+=" · 靠近标记按 E";
         }
         prompt.Visible=s.Flow==FlowState.Field;
         var place=World.SceneId switch{"soup_shop"=>"鸭血粉丝汤店","convenience_street"=>"便利店街",_=>"安置小区"};
-        status.Text=(goalExpanded?"葛行舟 · "+place+"\n":"")+GameSession.TaskText(s.Snapshot)+(s.Snapshot.InvitationState.PhoneRinging?" · 【来电】":"")+(s.SaveMessage.Length>0?"\n"+s.SaveMessage:"");
-        if(goalExpanded)status.Text+="\n"+JournalProjection.RouteHint(s.Snapshot);
+        status.Text=EveningStatus()??((goalExpanded?"葛行舟 · "+place+"\n":"")+GameSession.TaskText(s.Snapshot)+(s.Snapshot.InvitationState.PhoneRinging?" · 【来电】":"")+(s.SaveMessage.Length>0?"\n"+s.SaveMessage:""));
+        if(goalExpanded&&!IsNeighborhoodEvening)status.Text+="\n"+JournalProjection.RouteHint(s.Snapshot);
         var card=GetNode<PanelContainer>("HUD/TaskCard");var fold=GetNode<Button>("HUD/TaskFold");
         var font=status.GetThemeFont("font");var fontSize=status.GetThemeFontSize("font_size");
         var desiredWidth=status.Text.Split('\n').Max(line=>font.GetStringSize(line,fontSize:fontSize).X)+48;
@@ -111,15 +114,20 @@ public partial class MainView : Control
         var availableTextWidth=Math.Max(1,card.OffsetRight-card.OffsetLeft-48);
         var lines=status.Text.Split('\n').Sum(line=>Math.Max(1,(int)Math.Ceiling(font.GetStringSize(line,fontSize:fontSize).X/availableTextWidth)));
         card.OffsetBottom=card.OffsetTop+lines*font.GetHeight(fontSize)+40;
+        var notice=GetNode<Label>("Notice");
+        notice.Visible=noticeSeconds>0&&(!IsNeighborhoodEvening||s.Flow==FlowState.Field);
+        notice.OffsetTop=IsNeighborhoodEvening?card.OffsetBottom+8:noticeTop;
+        notice.OffsetBottom=notice.OffsetTop+noticeHeight;
         fold.OffsetLeft=card.OffsetRight+8;fold.OffsetRight=fold.OffsetLeft+foldWidth;fold.Text=goalExpanded?"－":"＋";
         var hintFont=prompt.GetThemeFont("font");var hintSize=prompt.GetThemeFontSize("font_size");
         var hintLines=Math.Max(1,(int)Math.Ceiling(hintFont.GetStringSize(prompt.Text,fontSize:hintSize).X/Math.Max(1,Size.X-60)));
         prompt.OffsetTop=-20-Math.Max(48,hintLines*hintFont.GetHeight(hintSize)+12);
         var guidance=GetNode<Label>("HUD/Guidance");guidance.OffsetBottom=prompt.OffsetTop-8;guidance.OffsetTop=guidance.OffsetBottom-hintFont.GetHeight(hintSize)-12;
-        World.RefreshQuestActors(s.Snapshot, storySpar?.Name == "StreetDuel");
+        World.RefreshQuestActors(s.Snapshot, storySpar?.Name == "StreetDuel" || storySpar?.Name == "EveningDuel");
         Guidance.Refresh();
-        var pauseButton=GetNode<Button>("HUD/PauseButton");pauseButton.Visible=CanPause;pauseButton.Disabled=!CanPause;
-        GetNode<Button>("HUD/JournalButton").Disabled=!CanOpenJournal;
+        var pauseButton=GetNode<Button>("HUD/PauseButton");pauseButton.Visible=CanPause||(IsNeighborhoodEvening&&s.Flow==FlowState.Field);pauseButton.Disabled=!pauseButton.Visible;
+        var journalButton=GetNode<Button>("HUD/JournalButton");
+        journalButton.Visible=!IsNeighborhoodEvening;journalButton.Disabled=!CanOpenJournal;
     }
     public void ShowNotice(string title,string body)
     {
@@ -132,6 +140,7 @@ public partial class MainView : Control
     public void ShowDialogue(string id,Action? done=null){if(!Dialogue.Open(id,done))ShowNotice("内容提示","这段内容暂时无法加载。按E或Esc回到自由走动。");}
     public void HandleInteraction(Interactable target)
     {
+        if(IsNeighborhoodEvening){HandleEveningInteraction(target);return;}
         var s=GetNode<GameSession>("/root/GameSession");
         if(target is BenchView bench&&target.ActionId=="rest.bench"){Rest.Begin(bench);return;}
         if(target.ActionId=="invitation.meeting_complete")ShowDialogue("invitation.meeting",()=>s.TryDispatch(new(target.ActionId,"meeting","invitation-1")));
@@ -141,7 +150,7 @@ public partial class MainView : Control
             else if(s.Snapshot.Stage>=SliceStage.CandyHeyDelivered)OfferHey();else ShowNotice("Hey哥","先去小区门口找张大炮吧。");
         }
         else if (target.ActionId == "street.duel" && s.Snapshot.Stage == SliceStage.SliceComplete)
-            ShowDialogue("street.duel.intro", BeginStreetDuel);
+            OpenStreetPracticeMenu();
         else if(target.ActionId=="soup.meet")
         {
             if(s.Snapshot.Stage<SliceStage.CandyHeyDelivered){ShowNotice("桌边","先把张大炮托你的喜糖交给Hey哥。");return;}
@@ -155,6 +164,7 @@ public partial class MainView : Control
     public void ShowObservation(Interactable target)
     {
         if(target is ObservationHotspot hotspot&&!Observations.CanObserve(hotspot))return;
+        if(IsNeighborhoodEvening){HandleEveningInteraction(target);return;}
         var s=GetNode<GameSession>("/root/GameSession");
         if(World.SceneId=="community_gate"&&(target.Id=="old_sign"||target is BenchView)&&!s.Snapshot.CompletedActions.Contains("observation.community.first"))
         {
@@ -203,7 +213,14 @@ public partial class MainView : Control
     {
         var session = GetNode<GameSession>("/root/GameSession");
         if (session.Snapshot.Stage != SliceStage.SliceComplete || World.SceneId != "convenience_street") return;
+        if (!TryStreetDuelBounds(out var bounds)) return;
+        BeginPractice("StreetDuel", (spar, finished) => spar.ConfigureStreetDuel(bounds, ProjectStreetDuel, finished));
+    }
+
+    private bool TryStreetDuelBounds(out CombatBounds bounds)
+    {
         var area = StreetDuelArea;
+        bounds = new(area.Position.X, area.Position.Y, area.End.X, area.End.Y);
         var corners = new Position2[] { new(area.Position.X, area.Position.Y), new(area.End.X, area.Position.Y),
             new(area.End.X, area.End.Y), new(area.Position.X, area.End.Y) };
         var nav = World.Navigation;
@@ -213,10 +230,9 @@ public partial class MainView : Control
         if (blocked)
         {
             ShowNonBlockingNotice("街边对练", "这块地现在站不开，过会儿再来吧。");
-            return;
+            return false;
         }
-        BeginPractice("StreetDuel", (spar, finished) => spar.ConfigureStreetDuel(
-            new CombatBounds(area.Position.X, area.Position.Y, area.End.X, area.End.Y), ProjectStreetDuel, finished));
+        return true;
     }
 
     private (Vector2 Origin, Vector2 Scale) ProjectStreetDuel()
@@ -225,7 +241,7 @@ public partial class MainView : Control
         return (origin, (WorldToUi(new Vector2(100, 100)) - origin) / 100);
     }
 
-    private void BeginPractice(string name, Action<CombatDemo, Action> configure)
+    private void BeginPractice(string name, Action<CombatDemo, Action> configure, Func<bool>? onReady = null)
     {
         var session = GetNode<GameSession>("/root/GameSession");
         if (storySpar != null || session.Flow != FlowState.Field) return;
@@ -245,7 +261,7 @@ public partial class MainView : Control
         GetNode<Control>("HUD").Hide();
         Audio.SetPaused(true);
         AddChild(spar);
-        if (spar.HasMeta("binding_error")) EndStorySpar(spar, showDialogue: false);
+        if (spar.HasMeta("binding_error") || onReady?.Invoke() == false) EndStorySpar(spar, showDialogue: false);
     }
 
     private void EndStorySpar(CombatDemo spar, bool showDialogue = true)
@@ -261,7 +277,8 @@ public partial class MainView : Control
         GetNode<Control>("HUD").Show();
         Audio.SetPaused(false);
         GetNode<GameSession>("/root/GameSession").Flow = FlowState.Field;
-        if (showDialogue) ShowDialogue(spar.Name == "StreetDuel" ? spar.StreetDuelFeedback : "hey.spar.end");
+        if (showDialogue && spar.Name == "EveningDuel") FinishEveningFight(spar);
+        else if (showDialogue) ShowDialogue(spar.Name == "StreetDuel" ? spar.StreetDuelFeedback : "hey.spar.end");
         else ShowNonBlockingNotice("对练", "对练暂时进不去，可以接着在街上走走。");
     }
     private void OpenSoupMeeting()
@@ -354,7 +371,8 @@ public partial class MainView : Control
         World.Free();World=next;next.Name=ScenePath(next.SceneId)!;
         World.Player.Position=new(position.X,position.Y);World.Player.SetInputLocked(false);
         next.ProcessMode=ProcessModeEnum.Inherit;next.Visible=Memory==null;display.Configure(World);
-        GetNode<GameSession>("/root/GameSession").UpdateScene(next.SceneId,position);Audio.SetScene(next.SceneId);return true;
+        if(!IsNeighborhoodEvening)GetNode<GameSession>("/root/GameSession").UpdateScene(next.SceneId,position);
+        Audio.SetScene(next.SceneId);return true;
     }
     public bool ChangeWorld(string sceneId,Position2 position)=>PrepareWorld(sceneId,position) is {} next&&CommitWorld(next,position);
     private async Task EnterWorld(string id,Position2 position)
@@ -397,6 +415,7 @@ public partial class MainView : Control
         if(ev is not InputEventKey{Pressed:true,Echo:false} key)return;
         var code=key.PhysicalKeycode;var s=GetNode<GameSession>("/root/GameSession");
         if(s.Flow==FlowState.Transition){GetViewport().SetInputAsHandled();return;}
+        if(IsNeighborhoodEvening){if(HandleEveningKey(code))GetViewport().SetInputAsHandled();return;}
         if(Journal.IsOpen){if(Journal.HandleKey(code))GetViewport().SetInputAsHandled();return;}
         if(code==Key.J){Journal.Open();GetViewport().SetInputAsHandled();return;}
         if(Settings.IsOpen){if(code==Key.Escape)Settings.Close();else return;}

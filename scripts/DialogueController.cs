@@ -9,6 +9,7 @@ public partial class DialogueController : Control
     private double elapsed;private Action? finish;
     private FlowState source;private Control? previousFocus;
     private DialogueLineKind? presentedKind;
+    private int requestedBodyLines=2;
     private ScrollContainer body=null!;
     public bool IsOpen {get;private set;}
     public override void _Ready()
@@ -28,19 +29,19 @@ public partial class DialogueController : Control
         if(HasMeta("binding_error"))return false;
         var s=GetNode<GameSession>("/root/GameSession");
         if(s.Catalog==null||!dialogue.Start(id,s.Catalog).Success)return false;
-        Begin(onFinished);return true;
+        Begin(onFinished,2);return true;
     }
-    public void ShowText(string title,string body,Action? onFinished=null,DialogueLineKind kind=DialogueLineKind.Spoken)
+    public void ShowText(string title,string body,Action? onFinished=null,DialogueLineKind kind=DialogueLineKind.Spoken,int bodyLines=2)
     {
         if(HasMeta("binding_error"))return;
         dialogue.Start("notice",new ContentCatalog{Dialogues=new Dictionary<string,DialogueNode>{{"notice",new(title,new[]{body},new[]{new DialogueLineMetadata(null,kind)})}}});
-        Begin(onFinished);
+        Begin(onFinished,bodyLines);
     }
-    private void Begin(Action? callback)
+    private void Begin(Action? callback,int bodyLines)
     {
         var s=GetNode<GameSession>("/root/GameSession");
         if(!IsOpen){source=s.Flow;previousFocus=GetViewport().GuiGetFocusOwner();}
-        IsOpen=true;Visible=true;elapsed=0;finish=callback;s.Flow=FlowState.Dialogue;
+        IsOpen=true;Visible=true;elapsed=0;finish=callback;s.Flow=FlowState.Dialogue;requestedBodyLines=bodyLines;
         presentedKind=null;ApplyLinePresentation();text.Text=dialogue.Text;
         GetNode<ScrollContainer>("Panel/Content/Body").ScrollVertical=0;
     }
@@ -78,8 +79,10 @@ public partial class DialogueController : Control
         var line=text.GetThemeFont("font").GetHeight(font)+text.GetThemeConstant("line_spacing");
         var hint=GetNode<Label>("Panel/Content/ContinueHint");
         hint.AddThemeFontSizeOverride("font_size",Math.Max(16,font-4));
-        body.CustomMinimumSize=new Vector2(0,line*2+4);
-        float height=Math.Max(line*2+4+nameLabel.GetMinimumSize().Y+hint.GetMinimumSize().Y+24,160);
+        var frameHeight=nameLabel.GetMinimumSize().Y+hint.GetMinimumSize().Y+24;
+        var bodyHeight=Math.Clamp(line*requestedBodyLines+4,line*2+4,Math.Max(line*2+4,Size.Y*.6f-frameHeight));
+        body.CustomMinimumSize=new Vector2(0,bodyHeight);
+        float height=Math.Max(bodyHeight+frameHeight,160);
         panel.OffsetTop=-16-height;panel.OffsetBottom=-16;
         if(GetParent() is MainView main&&main.World?.SceneId=="soup_shop"&&main.SoupSeat.IsActive)
         {

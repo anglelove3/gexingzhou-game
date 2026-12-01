@@ -1,5 +1,6 @@
 using GeXingzhou.DomainChecks;
 if (args.Contains("--balance")) return CombatBalance.Run(args);
+if (args.Contains("--evening-balance")) return NeighborhoodEveningBalance.Run();
 var tests = new List<(string Group, string Name, Action Run)>();
 ContentChecks.Register(tests);
 DialogueMetadataChecks.Register(tests);
@@ -29,6 +30,7 @@ CombatFootworkChecks.Register(tests);
 CombatAreaChecks.Register(tests);
 CombatChallengeChecks.Register(tests);
 CombatBalanceChecks.Register(tests);
+NeighborhoodEveningChecks.Register(tests);
 string? filter = null;
 for (int i = 0; i < args.Length; i++) if (args[i] == "--filter" && i+1 < args.Length) filter = args[++i];
 var selected = tests.Where(t => filter is null || t.Group.Equals(filter, StringComparison.OrdinalIgnoreCase)).ToArray();

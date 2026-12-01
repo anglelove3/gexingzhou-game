@@ -26,6 +26,10 @@ public partial class CombatDemo : Control
     private bool streetDuelSweepHit;
     private bool streetDuelCounterHit;
     private int blockedSequence = -1, counterPunchSequence = -1;
+    private EveningFight? eveningFight;
+    private EveningFightMetrics? eveningMetrics;
+    private int eveningCueUntil = -1;
+    public EveningFightRecord? EveningResult => eveningFight is { } fight ? eveningMetrics?.Result(fight) : null;
     public string StreetDuelFeedback => Match!.Result switch
     {
         _ when streetDuelCounterHit => "street.duel.counter",
@@ -54,6 +58,23 @@ public partial class CombatDemo : Control
         streetDuelBounds = bounds;
         streetProjection = projection;
         storySparFinished = finished;
+    }
+
+    public void ConfigureEveningDuel(CombatBounds bounds, Func<(Vector2 Origin, Vector2 Scale)> projection, EveningFight fight, Action finished)
+    {
+        ConfigureStreetDuel(bounds, projection, finished);
+        eveningFight = fight;
+    }
+
+    private void ObserveEveningFight(CombatMatch match)
+    {
+        eveningMetrics!.ObserveStep();
+        if (eveningFight is not { Observed: true } fight || eveningCueUntil >= 0) return;
+        var opponent = match.Enemies[0].Id;
+        if (fight.Opponent == EveningOpponent.Quick
+            ? match.Events.Any(e => e.Kind == "warning" && e.SourceId == opponent)
+            : match.Events.Any(e => e.Kind == "block" && e.SourceId == match.Player.Id && e.TargetId == opponent))
+            eveningCueUntil = match.TickCount + 150;
     }
 
     private bool StreetCounterAvailable()
@@ -113,7 +134,8 @@ public partial class CombatDemo : Control
     {
         Progress = CombatProgress.New(Catalog);
         attemptProgress = Progress;
-        Match = new(Catalog, Progress, "a1", movementBounds: streetDuelBounds);
+        Match = eveningFight is { } fight ? CombatMatch.CreateEvening(Catalog, fight, streetDuelBounds) :
+            new(Catalog, Progress, "a1", movementBounds: streetDuelBounds);
         var opponent = Match.Enemies.Single();
         if (streetDuelBounds is { } bounds)
         {
@@ -129,12 +151,15 @@ public partial class CombatDemo : Control
             Match.Player.Y = opponent.Y = storySparOrigin.Y;
             opponent.X = storySparOrigin.X + 56;
         }
+        if (eveningFight != null) eveningMetrics = new(Match);
         arena.DrawCourt = false;
         arena.Match = Match;
         GetNode<Control>("Letterbox").Hide();
         GetNode<Control>("Hud/Top").Visible = streetDuelBounds.HasValue;
         if (streetDuelBounds.HasValue) BindFightBars();
-        GetNode<Label>("Hud/Hint").Text = streetDuelBounds.HasValue
+        GetNode<Label>("Hud/Hint").Text = eveningFight?.Opponent == EveningOpponent.Guard
+            ? "WASD 走位    L 格挡    J 轻击    K 蓄力    Space 闪避"
+            : streetDuelBounds.HasValue
             ? "WASD 走位    L 格挡    J 连击    K 蓄力 / 接低扫    Space 闪避"
             : "WASD 走位    L 格挡    J 还拳";
         var hint = GetNode<Label>("Hud/Wave");
@@ -454,6 +479,7 @@ public partial class CombatDemo : Control
                 if (streetDuelBounds.HasValue)
                 {
                     TrackStreetDuelFeedback(Match, counterWasAvailable);
+                    if (eveningFight != null) ObserveEveningFight(Match);
                     if (Match.Result != CombatResult.Running) FinishStorySpar();
                 }
                 else
@@ -560,10 +586,13 @@ public partial class CombatDemo : Control
         var waveHint = GetNode<Label>("Hud/Wave");
         if (streetDuelBounds.HasValue)
         {
-            var cue = "看清起手，再还拳。";
+            var cue = eveningFight?.Opponent == EveningOpponent.Guard ? "留意守势与距离。" : "看清起手，再还拳。";
+            if (Match.TickCount < eveningCueUntil)
+                cue = eveningFight!.Opponent == EveningOpponent.Quick ? "观察提示 · 起手时先准备格挡" : "观察提示 · K 蓄力破防或绕侧";
             if (focused && StreetCounterAvailable())
                 cue = p.State == CombatState.Guard ? "松开 L，按 J 还拳" : "按 J 还拳";
-            waveHint.Text = "街边对练\n" + cue;
+            var title = eveningFight == null ? "街边对练" : "街区的一晚 · " + p.Stats.Weapon.Name;
+            waveHint.Text = title + "\n" + cue;
         }
         else waveHint.Text = wave.Name + "\n" + WaveInstruction(wave) + positioningHint + challengeHint;
         if (wave.Id == "c1")

@@ -186,7 +186,9 @@ public partial class PlayerController : CharacterBody2D
         if(restActive)
         {
             MainView? main=null;for(Node? pnode=GetParent();pnode!=null;pnode=pnode.GetParent())if(pnode is MainView m){main=m;break;}
-            if(session.Snapshot.SceneId==navigation?.SceneId)session.UpdatePosition(main?.SafeSavePosition??new(Position.X,Position.Y));return;
+            if(main?.IsNeighborhoodEvening!=true&&session.Snapshot.SceneId==navigation?.SceneId)
+                session.UpdatePosition(main?.SafeSavePosition??new(Position.X,Position.Y));
+            return;
         }
         if(!blocked&&(axis!=0||vertical!=0))
         {
@@ -197,7 +199,7 @@ public partial class PlayerController : CharacterBody2D
         artwork.SpeedScale=walking?Math.Clamp(Velocity.Length()/120f,.6f,1.6f):1;
         var animation=(walking?"walk":"idle")+(depth?"_"+Facing:"");if(artwork.Animation!=animation)artwork.Play(animation);
         if(session.Options.ReducedMotion&&!walking){artwork.Stop();artwork.Frame=0;}else if(!artwork.IsPlaying())artwork.Play(animation);
-        if(session.Snapshot.SceneId==navigation?.SceneId)session.UpdatePosition(new(Position.X,Position.Y));
+        if(owner?.IsNeighborhoodEvening!=true&&session.Snapshot.SceneId==navigation?.SceneId)session.UpdatePosition(new(Position.X,Position.Y));
     }
     private void AnchorArtwork()
     {

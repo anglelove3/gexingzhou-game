@@ -33,6 +33,7 @@ public partial class SmokeHarness
             await Frames(20);
             KeyPress(Key.E);
             await Frames(3);
+            await Choose(main, 0);
             Require(main.Dialogue.IsOpen, $"E must open the street duel introduction ({ending}, {session.Flow}, {main.World.Interactions.SelectedId})");
             await Finish(main);
             var duel = main.GetNodeOrNull<CombatDemo>("StreetDuel");
