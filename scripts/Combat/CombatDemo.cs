@@ -24,8 +24,11 @@ public partial class CombatDemo : Control
     private CombatBounds? streetDuelBounds;
     private Func<(Vector2 Origin, Vector2 Scale)>? streetProjection;
     private bool streetDuelSweepHit;
+    private bool streetDuelCounterHit;
+    private int blockedSequence = -1, counterPunchSequence = -1;
     public string StreetDuelFeedback => Match!.Result switch
     {
+        _ when streetDuelCounterHit => "street.duel.counter",
         CombatResult.Running => "street.duel.exit",
         _ when streetDuelSweepHit => "street.duel.sweep",
         _ when Match.Statistics.Blocks > 0 => "street.duel.block",
@@ -51,6 +54,29 @@ public partial class CombatDemo : Control
         streetDuelBounds = bounds;
         streetProjection = projection;
         storySparFinished = finished;
+    }
+
+    private bool StreetCounterAvailable()
+    {
+        if (!streetDuelBounds.HasValue || Match is not { Result: CombatResult.Running } match) return false;
+        var opponent = match.Enemies[0];
+        return blockedSequence == opponent.AttackSequence && match.CanCounterQuickOpponent(opponent);
+    }
+
+    private void TrackStreetDuelFeedback(CombatMatch match, bool counterWasAvailable)
+    {
+        var opponent = match.Enemies[0];
+        foreach (var ev in match.Events)
+        {
+            if (ev.SourceId == opponent.Id && ev.TargetId == match.Player.Id)
+                blockedSequence = ev.Kind == "block" ? opponent.AttackSequence : -1;
+            if (ev.SourceId != match.Player.Id) continue;
+            if (ev.Kind == "attack" && ev.MoveId == "light1")
+                counterPunchSequence = counterWasAvailable ? match.Player.AttackSequence : -1;
+            if (ev.Kind is not ("hit" or "down") || ev.TargetId != opponent.Id || ev.Damage <= 0) continue;
+            streetDuelSweepHit |= ev.MoveId == "sweep";
+            streetDuelCounterHit |= ev.MoveId == "light1" && counterPunchSequence == match.Player.AttackSequence;
+        }
     }
 
     public override void _Ready()
@@ -420,13 +446,14 @@ public partial class CombatDemo : Control
                 HeavyHeld = Down(Key.K), GuardHeld = Down(Key.L)
             };
             pendingInput = default; accumulator -= 1d / 60;
+            var counterWasAvailable = StreetCounterAvailable();
             Match.Step(input); arena.ShowEvents(Match.Events);
             if (storySparFinished != null)
             {
                 PlayEvents(Match.Events);
                 if (streetDuelBounds.HasValue)
                 {
-                    streetDuelSweepHit |= Match.Events.Any(ev => ev.SourceId == "player" && ev.MoveId == "sweep" && ev.Kind is "hit" or "down");
+                    TrackStreetDuelFeedback(Match, counterWasAvailable);
                     if (Match.Result != CombatResult.Running) FinishStorySpar();
                 }
                 else
@@ -531,8 +558,14 @@ public partial class CombatDemo : Control
             ? "\n扫倒后先横移，快拳手再起手时继续走位。" : "";
         var challengeHint = challenge != null ? "\n连战 · 生命继承 / 耐力逐波回满" : "";
         var waveHint = GetNode<Label>("Hud/Wave");
-        waveHint.Text = streetDuelBounds.HasValue ? "街边对练\n看清起手，再还拳。" :
-            wave.Name + "\n" + WaveInstruction(wave) + positioningHint + challengeHint;
+        if (streetDuelBounds.HasValue)
+        {
+            var cue = "看清起手，再还拳。";
+            if (focused && StreetCounterAvailable())
+                cue = p.State == CombatState.Guard ? "松开 L，按 J 还拳" : "按 J 还拳";
+            waveHint.Text = "街边对练\n" + cue;
+        }
+        else waveHint.Text = wave.Name + "\n" + WaveInstruction(wave) + positioningHint + challengeHint;
         if (wave.Id == "c1")
         {
             var top = GetNode<Control>("Hud/Top").GetGlobalRect().End.Y;

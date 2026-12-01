@@ -27,7 +27,7 @@ public partial class SmokeHarness
         var waitingOpponent = target!.GetNode<Sprite2D>("Artwork");
         Require(waitingOpponent.IsVisibleInTree(), "The quick fighter must be visible at the invitation");
         await Capture("street-duel-entry");
-        var finish = new[] { "exit", "guard", "loss" };
+        var finish = new[] { "exit", "guard", "counter", "late", "far", "loss" };
         foreach (var ending in finish)
         {
             await Frames(20);
@@ -39,6 +39,8 @@ public partial class SmokeHarness
             Require(duel?.Match is { Wave.Id: "a1" } && !main.World.Player.Visible, "The street duel did not start one opponent");
             var match = duel!.Match!;
             var opponent = match.Enemies.Single();
+            var hint = duel.GetNode<Label>("Hud/Wave");
+            var feedback = main.Dialogue.GetNode<Label>("Panel/Content/Body/Text");
             var approachDistance = match.TickCount * opponent.Stats.MoveSpeed / 60;
             Require(waitingOpponent.GlobalPosition.DistanceTo(new Vector2((float)opponent.X, (float)opponent.Y)) <= 1 + approachDistance,
                 "The combat opponent must start where the field opponent waits before advancing");
@@ -56,28 +58,89 @@ public partial class SmokeHarness
                 Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.W, Pressed = false });
                 Require(match.Player.Y is >= 448 and <= 480 && duel.Screen == "fight",
                     "Holding W must stop at the street boundary while the full bout remains active");
+                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.L, Pressed = true });
+                await Frames(8);
+                Require(!hint.Text.Contains("按 J"), "Holding guard without contact must not offer a counter");
+                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.L, Pressed = false });
                 KeyPress(Key.Escape);
             }
-            else if (ending == "guard")
+            else if (ending is "guard" or "counter" or "late" or "far")
+            {
+                if (ending == "counter")
+                {
+                    Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Pressed = true });
+                    for (int i = 0; i < 22 && opponent.X - match.Player.X > 31; i++) await Frames();
+                    Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Pressed = false });
+                    Require(opponent.X - match.Player.X is > 0 and <= 34, "Normal approach must close to counter distance");
+                }
+                else
+                {
+                    opponent.X = match.Player.X + (ending == "far" ? 110 : 25);
+                    opponent.Y = match.Player.Y;
+                    opponent.Facing = -1;
+                    opponent.Cooldown = 900;
+                    Require(opponent.TryAttack(duel.Catalog.Move("light1") with { Startup = 7, Reach = 180 }),
+                        "Could not start an opponent move for a genuine block");
+                }
+                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.L, Pressed = true });
+                if (ending == "counter")
+                {
+                    for (int i = 0; i < 65 && !hint.Text.Contains("松开 L"); i++) await Frames();
+                }
+                else await Frames(16);
+                Require(match.Statistics.Blocks > 0, "L did not produce an effective block");
+                if (ending == "far")
+                    Require(!hint.Text.Contains("按 J"), "An out-of-range block must not offer a punch");
+                else
+                {
+                    Require(hint.Text.Contains("松开 L，按 J 还拳"), "A blocked attack in recovery must offer a counter");
+                    await Capture("street-duel-counter-prompt");
+                }
+                if (ending == "late")
+                {
+                    await Frames(62);
+                    Require(!hint.Text.Contains("按 J"), "The counter prompt must expire at the end of recovery");
+                    opponent.X = match.Player.X + 22;
+                    opponent.Y = match.Player.Y;
+                }
+                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.L, Pressed = false });
+                if (ending is "counter" or "late")
+                {
+                    await Frames(2);
+                    if (ending == "counter")
+                        Require(hint.Text.Contains("按 J 还拳") && !hint.Text.Contains("松开 L"), "The prompt must reflect released guard");
+                    var health = opponent.Health;
+                    KeyPress(Key.J);
+                    await Frames(18);
+                    Require(opponent.Health < health, "The J input must actually hit the opponent");
+                    KeyPress(Key.Escape);
+                }
+                else opponent.ReceiveHit(match.Player, duel.Catalog.Move("light1") with { Power = 100 });
+            }
+            else
             {
                 opponent.X = match.Player.X + 25;
                 opponent.Y = match.Player.Y;
                 opponent.Facing = -1;
-                Require(opponent.TryAttack(duel.Catalog.Move("light1") with { Startup = 7 }), "Could not start a genuine block fixture");
-                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.L, Pressed = true });
-                await Frames(14);
-                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.L, Pressed = false });
-                Require(match.Statistics.Blocks > 0, "L did not produce an effective block");
-                opponent.ReceiveHit(match.Player, duel.Catalog.Move("light1") with { Power = 100 });
+                Require(opponent.TryAttack(duel.Catalog.Move("light1") with { Startup = 6 }), "Could not start an unguarded hit");
+                await Frames(16);
+                Require(match.Statistics.HitsTaken > 0 && !hint.Text.Contains("按 J"), "Getting hit must not offer a counter");
+                match.Player.ReceiveHit(opponent, duel.Catalog.Move("light1") with { Power = 100 });
             }
-            else match.Player.ReceiveHit(opponent, duel.Catalog.Move("light1") with { Power = 100 });
             await Frames(5);
             Require(waitingOpponent.IsVisibleInTree(), "The quick fighter must return for the closing dialogue");
             if (ending == "guard")
             {
-                Require(main.Dialogue.GetNode<Label>("Panel/Content/Body/Text").Text.Contains("格挡"), "The reaction must acknowledge the real block");
+                Require(feedback.Text.Contains("格挡") && !feedback.Text.Contains("还拳"), "The reaction must acknowledge the block alone");
                 await Capture("street-duel-feedback");
             }
+            if (ending == "counter")
+            {
+                Require(feedback.Text.Contains("还拳"), "A timely counter that hits must affect the closing dialogue even when leaving with Escape");
+                await Capture("street-duel-counter-feedback");
+            }
+            if (ending == "late")
+                Require(!feedback.Text.Contains("还拳"), "An unrelated punch after recovery must not be credited as a counter");
             await Finish(main);
             Require(main.GetNodeOrNull<CombatDemo>("StreetDuel") == null && main.World.Player.Position == new Vector2(550, 520) &&
                 session.Snapshot.Stage == SliceStage.SliceComplete && session.Flow == FlowState.Field, "The duel did not restore position and completed story");

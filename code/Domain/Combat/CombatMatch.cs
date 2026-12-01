@@ -14,6 +14,8 @@ public sealed class CombatMatch
     public int AreaCooldownRemainingFor(string moveId) => Math.Max(0, areaReadyTicks.GetValueOrDefault(moveId) - TickCount);
     public bool HitStopped => hitstop > 0;
     private const int LinkRecoveryFrames = 4;
+    private const int EnemyRecoveryFrames = 22;
+    private const double EnemyRetreatFactor = .55;
     private const int LanePauseFrames = 12;
     private const int LaneRepeatFrames = 60;
     private const double LaneDetourDepth = 44;
@@ -31,6 +33,32 @@ public sealed class CombatMatch
 
     public bool IsSidestepping(CombatFighter fighter) => laneTargetY.HasValue && TickCount >= laneMoveAt &&
         fighter.Enemy?.Id == "roamer" && fighter.State == CombatState.Idle;
+
+    public bool CanCounterQuickOpponent(CombatFighter opponent)
+    {
+        var light = Catalog.EquippedMove("light1", Player.Stats);
+        if (opponent.Enemy?.Id != "quick" || opponent.Protected || !Player.CanAct ||
+            Player.Stamina < light.Cost || !Player.InRange(opponent, light)) return false;
+
+        int stillFrames = 0, retreatFrames;
+        if (opponent.State == CombatState.Recovery)
+            retreatFrames = opponent.RecoveryFramesRemaining - 1;
+        else if (opponent.State == CombatState.Attack && opponent.Attack is { } attack &&
+            opponent.AttackFrame >= attack.Startup + opponent.LastActiveOffset)
+        {
+            stillFrames = attack.Total + opponent.SecondHitOffset - opponent.AttackFrame - 1;
+            retreatFrames = EnemyRecoveryFrames;
+        }
+        else return false;
+
+        // The next input starts the punch at frame zero. Check where it can land after startup.
+        int framesToContact = light.Startup + 1;
+        if (framesToContact > stillFrames + retreatFrames) return false;
+        var retreat = Math.Max(0, framesToContact - stillFrames) * opponent.Stats.MoveSpeed * EnemyRetreatFactor / 60;
+        var contactX = Math.Clamp(opponent.X - opponent.Facing * retreat, opponent.MovementBounds.Left, opponent.MovementBounds.Right);
+        var forward = (contactX - Player.X) * Player.Facing;
+        return forward >= 0 && forward <= light.Reach;
+    }
 
     public CombatMatch(CombatCatalog catalog, CombatProgress progress, string waveId, int? initialHealth = null, int? randomSeed = null,
         CombatBounds? movementBounds = null)
@@ -243,11 +271,11 @@ public sealed class CombatMatch
             if (e.FinishedRecovery && e.Enemy!.Id == "guard") e.SetGuard(true);
             if (e.FinishedAttack)
             {
-                e.RoamSide *= -1; e.Recover(e.Enemy!.Id == "guard" ? 30 : 22);
+                e.RoamSide *= -1; e.Recover(e.Enemy!.Id == "guard" ? 30 : EnemyRecoveryFrames);
             }
             if (e.State == CombatState.Recovery)
             {
-                e.Move(-e.Facing, e.Enemy!.Id == "roamer" ? e.RoamSide * .4 : 0, .55, false);
+                e.Move(-e.Facing, e.Enemy!.Id == "roamer" ? e.RoamSide * .4 : 0, EnemyRetreatFactor, false);
                 continue;
             }
             if (e.State == CombatState.Guard)

@@ -10,6 +10,7 @@
   "street.duel.intro": {"Speaker":"快拳手","Lines":["来走一局？看清我怎么起手，再还也来得及。"]},
   "street.duel.exit": {"Speaker":"快拳手","Lines":["行，今天先到这儿。下次路过再练。"]},
   "street.duel.block": {"Speaker":"快拳手","Lines":["刚才那下格挡等得稳。我一收手，你就有空当。"]},
+  "street.duel.counter": {"Speaker":"快拳手","Lines":["刚才那下还拳接得准。我拳刚收回来，你就打到了。"]},
   "street.duel.sweep": {"Speaker":"快拳手","Lines":["刚才那下低扫接得准。我以为你还要出拳。"]},
   "street.duel.win": {"Speaker":"快拳手","Lines":["这局你赢了。我缓口气，下次再来。"]},
   "street.duel.loss": {"Speaker":"快拳手","Lines":["先歇一歇。下次看我肩膀一抬，就留点距离。"]},

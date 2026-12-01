@@ -39,6 +39,7 @@ public sealed class CombatFighter
     public bool Protected => protectionFrames > 0 || State is CombatState.Down or CombatState.Rising or CombatState.Dead ||
         State == CombatState.Dodge && StateFrame >= 4 && StateFrame < 11;
     public bool CanAct => State is CombatState.Idle or CombatState.Guard;
+    internal int RecoveryFramesRemaining => State == CombatState.Recovery ? remainingFrames : 0;
     public bool DodgeReady => dodgeCooldown == 0 && Stamina >= 24;
     internal bool ConfirmedAttack => State == CombatState.Attack && confirmedHit;
     public bool CanDodgeCancel => Enemy == null && State == CombatState.Attack && confirmedHit &&
