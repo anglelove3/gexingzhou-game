@@ -147,6 +147,7 @@ public partial class SmokeHarness
         await Capture("evening-summary");
         await Finish(main);
         Require(main.World.Player.Position == new Vector2(550, 520), "Summary must return the player to the original street position");
+        Require(!notice.Visible, "An evening notice must not reappear after the summary closes");
 
         await WalkTo(550, 520);
         await Select("开始街区的一晚");

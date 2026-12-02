@@ -234,6 +234,7 @@ public partial class MainView
         World.Player.Position = new(eveningOrigin.X, eveningOrigin.Y);
         World.Player.SetInputLocked(true);
         World.Player.SetInputLocked(false);
+        noticeSeconds = 0;
         evening = null;
     }
 
