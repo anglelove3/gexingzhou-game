@@ -11,13 +11,13 @@
 
 ## 🎮 下载试玩
 
-对手姓名与血条版于 **2026-11-24 11:42:25（北京时间，UTC+8）**发布。街头练习第四波「二 · 走位与节奏」里，快拳手和游走手贴近时，两组姓名和血条会左右错开，细线连回各自的对手。
+「街区的一晚」试玩于 **2026-12-02 22:46:03（北京时间，UTC+8）**发布。完成故事首段后，选「继续走走」并回便利店街，靠近快拳手按 E 进入。全晚 6 格时间，两场约战各花 2 格。约战前可看开局耐力和战后余量，休息前可预览疲劳变化，散场对白会回应你最后一场的实际打法。
 
-- **[下载最新版 Windows x64 试玩 ZIP（约 160 MiB）](https://github.com/anglelove3/gexingzhou-game/releases/download/vs01-opponent-labels-20261124/gexingzhou-demo-vs01-opponent-labels-20261124-win64.zip)** · [发行说明与 SHA-256](https://github.com/anglelove3/gexingzhou-game/releases/tag/vs01-opponent-labels-20261124)
+- **[下载最新版 Windows x64 试玩 ZIP（约 162 MiB）](https://github.com/anglelove3/gexingzhou-game/releases/download/vs01-evening-polish-20261202/gexingzhou-demo-vs01-evening-polish-20261202-win64.zip)** · [发行说明与 SHA-256](https://github.com/anglelove3/gexingzhou-game/releases/tag/vs01-evening-polish-20261202)
 - 完整解压后，双击 `gexingzhou-demo.exe`。无需克隆源码、安装 Godot 或 .NET SDK；EXE、PCK 和 `data_GeXingzhou_windows_x86_64` 文件夹须保持一起，不要只复制 EXE，也不要在压缩软件内直接运行。
 - GitHub 仅保留最新版试玩 Release；旧试玩先备份发行元数据、ZIP及解压目录，再撤下公开入口，保留源码和Git标签。
 - “回到故乡”包括小区见面 → 街区递喜糖 → 汤店行动对白 → 硬币回忆 → 明天的伴郎约定。“战斗试玩 · 街头练习”提供5级、9件装备与三段六波挑战。
-- 街头练习第一波「拳脚对练」可直接和快拳手试两条连招。`J → J → J` 以正踢推开对手。第二拳快打到时也可提前最多 4 个逻辑帧按 `K`，命中后接低扫腿，用更多耐力换短暂倒地和调整站位的时间。[拳脚动作与数值设计](docs/design/09_拳脚对练动作与招式设计.md)
+- 街头练习第一波「拳脚对练」可直接和快拳手试两条连招。`J → J → K` 正踢推开对手。第二拳有效命中后，按 `下方向 + K` 接低扫腿，用更多耐力换短暂倒地和调整站位的时间。下方向＋K 可提前最多 4 个逻辑帧。[拳腿双键与验收](docs/development/10_更新日志.md)
 - 叙事首段可按自己的节奏阅读与探索，战斗可回放已解锁段落，首次学习与操作时长待真人测量。
 
 ## 这段游戏值得体验什么
@@ -89,7 +89,7 @@
 | 找路 | 点目标卡的 +，或在今日记事“当前”页查看位置提示 |
 | 坐下与回忆 | 桌边 E；坐下后 Esc 起身；硬币可拖动，或左右选币、E 推币 |
 | 保存与退出 | F5 手动保存、F9 读取；关闭界面并起身后 Esc 暂停，可保存退出 |
-| 战斗 | WASD / 方向键移动，J轻击，K按住后松开蓄力重击，L防御，Space闪避，Esc暂停，第四波 Q 回身横扫 |
+| 战斗 | WASD / 方向键移动，J 出拳，K 正踢，U 点按重击或长按后松开蓄力，L 格挡，Space 闪避，Esc 暂停。第四波可用 Q 回身横扫 |
 | 战斗装备与进度 | 准备界面点击或Enter穿戴，I定位装备列表，每波结束保存成长 |
 
 暂停菜单里的“操作与试玩提示”可反复查看。支持 20–32 字号、字幕速度、减少动效及分组音量设置；静音不影响剧情推进。
