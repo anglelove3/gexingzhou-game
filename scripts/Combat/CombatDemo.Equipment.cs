@@ -37,7 +37,8 @@ public partial class CombatDemo
         var moves = new[] { "light1", "light2", "light3" }.Select(id => Catalog.EquippedMove(id, stats)).ToArray();
         var defense = Catalog.Enemies.First(e => e.Id == Catalog.Wave(selectedWave).Enemies[0]).Defense;
         var hits = moves.Select(m => CombatCatalog.Damage(stats.Attack, m.Power, defense)).ToArray();
-        GetNode<Label>(Prep + "Theory").Text = $"配置 {Catalog.Version} · 目标防御 {defense}\n三连伤害 {string.Join(" + ", hits)} = {hits.Sum()}，动作时长 {moves.Sum(m => m.Total) / 60d:0.00}秒，耐力 {moves.Sum(m => m.Cost)}\n" +
+        var chain = Catalog.SplitControls ? "双拳接正踢" : "三连";
+        GetNode<Label>(Prep + "Theory").Text = $"配置 {Catalog.Version} · 目标防御 {defense}\n{chain}伤害 {string.Join(" + ", hits)} = {hits.Sum()}，动作时长 {moves.Sum(m => m.Total) / 60d:0.00}秒，耐力 {moves.Sum(m => m.Cost)}\n" +
             "理论伤害 = 攻击 × 招式倍率 × 100 ÷ (100 + 防御)，四舍五入。实际收益受到距离、格挡、打断与耐力影响。";
     }
 

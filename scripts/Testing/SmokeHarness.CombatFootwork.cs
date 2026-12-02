@@ -25,6 +25,27 @@ public partial class SmokeHarness
             Require(predicate(), "Footwork did not reach " + label);
         }
 
+        void SetPhysicalKey(Key key, bool pressed) => Input.ParseInputEvent(new InputEventKey
+            { PhysicalKeycode = key, Keycode = key, Pressed = pressed });
+
+        Require(demo.StartWave(), "Can start separate kick fixture");
+        var solo = demo.Match!;
+        solo.Enemies[0].Cooldown = 900;
+        SetPhysicalKey(Key.S, true);
+        KeyPress(Key.K);
+        SetPhysicalKey(Key.S, false);
+        await Until(() => solo.Player.State == CombatState.Attack && solo.Player.Attack?.Id == "light3", "standalone K while holding S");
+        Require(solo.Player.Stamina == 82 && selectPose(solo.Player) == 4, "Standalone K must start with the front kick pose and cost");
+        demo.ReturnToPreparation();
+        await Frames(3);
+        Require(demo.StartWave(), "Can start separate heavy fixture");
+        var heavy = demo.Match!;
+        heavy.Enemies[0].Cooldown = 900;
+        KeyPress(Key.U);
+        await Until(() => heavy.Player.State == CombatState.Attack && heavy.Player.Attack?.Id == "heavy", "tapped U");
+        demo.ReturnToPreparation();
+        await Frames(3);
+
         foreach (var (sweep, earlyFrames) in new[] { (false, 0), (true, 0), (true, 4) })
         {
             demo.GetNode<Button>("Prepare/Footer/Content/Actions/Start").EmitSignal(Button.SignalName.Pressed);
@@ -38,7 +59,7 @@ public partial class SmokeHarness
                 var hint = demo.GetNode<Label>("Hud/Wave");
                 Require(hint.IsVisibleInTree() && hint.Text.Contains(match.Wave.Hint, StringComparison.Ordinal) &&
                     hint.Text.Contains("扫倒后先横移，快拳手再起手时继续走位。", StringComparison.Ordinal),
-                    "First wave HUD must show positioning guidance with its original controls");
+                    "First wave HUD must show positioning guidance with its split controls");
                 Require(hint.GetLineCount() == hint.GetVisibleLineCount() &&
                     demo.GetGlobalRect().Encloses(hint.GetGlobalRect()) &&
                     !hint.GetGlobalRect().Intersects(demo.GetNode<Control>("Hud/Top").GetGlobalRect()),
@@ -60,7 +81,10 @@ public partial class SmokeHarness
                 await Until(() => match.Player.Attack?.Id == "light2" && match.SweepCanBuffer, "turning punch and K prompt");
                 if (!sweep) await Capture("footwork-hook");
             }
-            KeyPress(sweep ? Key.K : Key.J);
+            var down = earlyFrames > 0 ? Key.Down : Key.S;
+            if (sweep) SetPhysicalKey(down, true);
+            KeyPress(Key.K);
+            if (sweep) SetPhysicalKey(down, false);
             var id = sweep ? "sweep" : "light3";
             var readyPose = sweep ? 7 : 4;
             await Until(() => match.Player.Attack?.Id == id, id + " startup");
@@ -87,6 +111,6 @@ public partial class SmokeHarness
         demo.Free();
         await Frames(3);
         session.SetOptions(options, false);
-        GD.Print("COMBAT_FOOTWORK_PASS NormalStart PositioningHint QuickOpponent KeyboardEarlyJ FourFrameEarlyK HitConfirmedK Stamina SeparateHitStates StartupContactRecoveryPoses");
+        GD.Print("COMBAT_FOOTWORK_PASS NormalStart PositioningHint QuickOpponent KeyboardEarlyJ FourFrameEarlyDownK HitConfirmedDownK Stamina SeparateHitStates StartupContactRecoveryPoses");
     }
 }

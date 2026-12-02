@@ -5,7 +5,7 @@ using System.Reflection;
 public partial class SmokeHarness
 {
     private const string AreaTimingAdvice = "两人快靠拢时提前按 Q 回身横扫，留意对手起手。";
-    private const string FifthWaveAreaAdvice = "聚拢时 Q 回身横扫 · 贴身 E 踏地震步 · 正面 R 推掌开路。遇到正面格挡可蓄力 K。";
+    private const string FifthWaveAreaAdvice = "聚拢时 Q 回身横扫 · 贴身 E 踏地震步 · 正面 R 推掌开路。遇到正面格挡可蓄力 U。";
     private const string FifthWaveAreaCount = "横扫多目标次数（≥2）";
 
     private async Task CombatAreaChecks()
@@ -28,7 +28,7 @@ public partial class SmokeHarness
         await Frames(3);
         var preparationHint = demo.GetNode<Label>("Prepare/Panel/Scroll/Content/WaveHint");
         Require(preparationHint.IsVisibleInTree() && preparationHint.Text.Contains(AreaTimingAdvice, StringComparison.Ordinal) &&
-            preparationHint.Text.Contains("J 有效命中偶尔暴击。", StringComparison.Ordinal) &&
+            preparationHint.Text.Contains("轻击与正踢有效命中偶尔暴击。", StringComparison.Ordinal) &&
             preparationHint.Text.Contains("横移让快拳手挡在前，游走手会停步绕侧。", StringComparison.Ordinal),
             "Fourth-wave preparation must teach when to anticipate with Q");
         Require(preparationHint.GetLineCount() == preparationHint.GetVisibleLineCount(), "Fourth-wave preparation hint was clipped");
@@ -327,7 +327,7 @@ public partial class SmokeHarness
         arena = demo.GetNode<CombatArena>("Arena");
         preparationHint = demo.GetNode<Label>("Prepare/Panel/Scroll/Content/WaveHint");
         Require(preparationHint.Text.Contains(FifthWaveAreaAdvice, StringComparison.Ordinal) &&
-            preparationHint.GetLineCount() == preparationHint.GetVisibleLineCount(), "Fifth-wave Q and K advice is missing or clipped");
+            preparationHint.GetLineCount() == preparationHint.GetVisibleLineCount(), "Fifth-wave area skills and U advice is missing or clipped");
         await Capture("wave5-sweep-prepare");
         demo.GetNode<Button>("Prepare/Footer/Content/Actions/Start").GrabFocus();
         KeyPress(Key.Enter);

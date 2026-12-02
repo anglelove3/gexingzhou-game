@@ -6,6 +6,12 @@ namespace GeXingzhou.DomainChecks;
 public static class CombatChecks
 {
     public static CombatCatalog Catalog() => CombatCatalog.Parse(File.ReadAllText("content/combat/combat.json"));
+    public static CombatCatalog LegacyControlCatalog()
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse(Catalog().SourceJson)!.AsObject();
+        json.Remove("splitControls");
+        return CombatCatalog.Parse(json.ToJsonString());
+    }
 
     public static void Register(List<(string, string, Action)> tests)
     {
@@ -245,7 +251,7 @@ public static class CombatChecks
         {
             var c = Catalog(); var m = new CombatMatch(c, CombatProgress.New(c).Reward("a1", c), "a2");
             m.Step(new CombatInput(LightPressed: true));
-            for (int i = 0; i < 16; i++) m.Step(default);
+            for (int i = 0; i < 10; i++) m.Step(default);
             m.Step(new CombatInput(LightPressed: true)); m.SuspendInput();
             for (int i = 0; i < 30; i++) m.Step(default);
             Check.Equal(1, m.Statistics.LightAttacks);

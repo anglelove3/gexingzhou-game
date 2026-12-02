@@ -123,7 +123,7 @@ public partial class MainView : Control
         var hintLines=Math.Max(1,(int)Math.Ceiling(hintFont.GetStringSize(prompt.Text,fontSize:hintSize).X/Math.Max(1,Size.X-60)));
         prompt.OffsetTop=-20-Math.Max(48,hintLines*hintFont.GetHeight(hintSize)+12);
         var guidance=GetNode<Label>("HUD/Guidance");guidance.OffsetBottom=prompt.OffsetTop-8;guidance.OffsetTop=guidance.OffsetBottom-hintFont.GetHeight(hintSize)-12;
-        World.RefreshQuestActors(s.Snapshot, storySpar?.Name == "StreetDuel" || storySpar?.Name == "EveningDuel");
+        World.RefreshQuestActors(s.Snapshot, storySpar?.Name == "StreetDuel" || storySpar?.Name == "EveningDuel" || storySpar?.Name == "StreetPair");
         Guidance.Refresh();
         var pauseButton=GetNode<Button>("HUD/PauseButton");pauseButton.Visible=CanPause||(IsNeighborhoodEvening&&s.Flow==FlowState.Field);pauseButton.Disabled=!pauseButton.Visible;
         var journalButton=GetNode<Button>("HUD/JournalButton");
@@ -217,6 +217,14 @@ public partial class MainView : Control
         BeginPractice("StreetDuel", (spar, finished) => spar.ConfigureStreetDuel(bounds, ProjectStreetDuel, finished));
     }
 
+    private void BeginStreetPair()
+    {
+        var session = GetNode<GameSession>("/root/GameSession");
+        if (session.Snapshot.Stage != SliceStage.SliceComplete || World.SceneId != "convenience_street" ||
+            !TryStreetDuelBounds(out var bounds)) return;
+        BeginPractice("StreetPair", (spar, finished) => spar.ConfigureStreetPair(bounds, ProjectStreetDuel, finished));
+    }
+
     private bool TryStreetDuelBounds(out CombatBounds bounds)
     {
         var area = StreetDuelArea;
@@ -277,7 +285,8 @@ public partial class MainView : Control
         GetNode<Control>("HUD").Show();
         Audio.SetPaused(false);
         GetNode<GameSession>("/root/GameSession").Flow = FlowState.Field;
-        if (showDialogue && spar.Name == "EveningDuel") FinishEveningFight(spar);
+        if (showDialogue && spar.Name == "StreetPair") Dialogue.ShowText("双人短练", spar.StreetPairReport(), bodyLines: 3);
+        else if (showDialogue && spar.Name == "EveningDuel") FinishEveningFight(spar);
         else if (showDialogue) ShowDialogue(spar.Name == "StreetDuel" ? spar.StreetDuelFeedback : "hey.spar.end");
         else ShowNonBlockingNotice("对练", "对练暂时进不去，可以接着在街上走走。");
     }

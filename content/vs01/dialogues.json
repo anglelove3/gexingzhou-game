@@ -5,7 +5,7 @@
   "hey.stay": {"Speaker":"Hey哥","Lines":["你把手机收进兜里。两个人站着，聊了两句没什么要紧的事。","再站会儿呗。又不差这一会儿。"],"LineMetadata":[{"Kind":"Narration"},{"Kind":"Spoken"}]},
   "hey.phone": {"Speaker":"葛行舟","Lines":["屏幕又卡了一下。你点开消息，没看见新东西。","行，你忙，汤店见。"],"LineMetadata":[{"Kind":"Narration"},{"Speaker":"Hey哥","Kind":"Spoken"}]},
   "hey.leave": {"Speaker":"Hey哥","Lines":["行，先去吧。回头有空再来。"]},
-  "hey.spar.invite": {"Speaker":"Hey哥","Lines":["旁边有人练拳呢，手痒就去搭两手。点到为止，别让汤凉了。"]},
+  "hey.spar.invite": {"Speaker":"Hey哥","Lines":["旁边有人练拳呢，手痒就去搭两手。按 J 出拳，按 K 踢开。点到为止，别让汤凉了。"]},
   "hey.spar.end": {"Speaker":"Hey哥","Lines":["行了，收手。去吧，汤店见。"]},
   "street.duel.intro": {"Speaker":"快拳手","Lines":["来走一局？看清我怎么起手，再还也来得及。"]},
   "street.duel.exit": {"Speaker":"快拳手","Lines":["行，今天先到这儿。下次路过再练。"]},

@@ -14,6 +14,7 @@ public partial class MainView
     {
         ("街边对练", () => ShowDialogue("street.duel.intro", BeginStreetDuel)),
         ("开始街区的一晚", StartEvening),
+        ("双人短练 · 范围招式", BeginStreetPair),
         ("离开", () => {})
     });
 
@@ -249,5 +250,5 @@ public partial class MainView
     private static string WeaponName(EveningWeapon weapon) => weapon switch { EveningWeapon.Gloves => "轻拳套", EveningWeapon.Stick => "练习短棍", _ => "旧护手" };
     private static string ResultName(CombatResult result) => result switch { CombatResult.Won => "胜利", CombatResult.Lost => "落败", _ => "提前收手" };
     private static string OpponentTip(EveningOpponent opponent) => opponent == EveningOpponent.Quick
-        ? "看见起手先格挡，收招时近身还拳。" : "正面守势出现后可用 K 蓄力破防，或从侧面绕入。";
+        ? "看见起手先格挡，收招时近身还拳。" : "正面守势出现后可用 U 蓄力破防，或从侧面绕入。";
 }

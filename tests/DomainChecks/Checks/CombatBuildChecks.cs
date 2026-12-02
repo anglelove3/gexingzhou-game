@@ -12,7 +12,7 @@ public static class CombatBuildChecks
         tests.Add(("CombatBuilds", "ConfiguredAndLegacyDefaults", () =>
         {
             var c = CombatChecks.Catalog();
-            Check.Equal("combat-wave5-area-skills-0.1", c.BalanceVersion);
+            Check.Equal("combat-punch-kick-0.1", c.BalanceVersion);
             Check.Equal(4, c.Wave("a1").SweepEarlyBufferFrames);
             Check.True(c.Waves.Where(w => w.Id != "a1").All(w => w.SweepEarlyBufferFrames == 0));
             Check.Equal(6, c.Item("gloves").ComboStaminaRestore);
@@ -28,7 +28,7 @@ public static class CombatBuildChecks
         }));
         tests.Add(("CombatBuilds", "ThirdHitReturnsOnceAndCaps", () =>
         {
-            var c = CombatChecks.Catalog(); var p = CombatProgress.New(c);
+            var c = CombatChecks.LegacyControlCatalog(); var p = CombatProgress.New(c);
             p = p.Reward("a1", c).Reward("a2", c).Equip("gloves", c);
             var m = new CombatMatch(c, p, "b1");
             var e = m.Enemies[0]; e.X = m.Player.X + 30; e.Y = m.Player.Y; e.SetGuard(false);
@@ -102,7 +102,7 @@ public static class CombatBuildChecks
         }));
         tests.Add(("CombatBuilds", "ReturnRejectsBlockMissProtectionAndDuplicates", () =>
         {
-            var c = CombatChecks.Catalog(); var progress = CombatProgress.New(c);
+            var c = CombatChecks.LegacyControlCatalog(); var progress = CombatProgress.New(c);
             foreach (var wave in c.Waves.Take(3)) progress = progress.Reward(wave.Id, c);
             progress = progress.Equip("gloves", c);
             foreach (var condition in new[] { "multiple", "block", "miss", "protected" })

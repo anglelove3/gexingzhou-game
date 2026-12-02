@@ -19,7 +19,8 @@ public sealed class CombatMatch
     private const int LanePauseFrames = 12;
     private const int LaneRepeatFrames = 60;
     private const double LaneDetourDepth = 44;
-    public bool SweepCanBuffer => Wave.Footwork && Player.Attack is { Id: "light2" } move && Player.ConfirmedAttack &&
+    public bool FootworkEnabled => Catalog.SplitControls || Wave.Footwork;
+    public bool SweepCanBuffer => FootworkEnabled && Player.Attack is { Id: "light2" } move && Player.ConfirmedAttack &&
         Player.AttackFrame < move.Total - 1 && Player.Stamina >= Catalog.Move("sweep").Cost;
     private int hitstop, nextPermit, queueFrames;
     private int earlySweepUntilFrame;
@@ -29,7 +30,7 @@ public sealed class CombatMatch
     private double? laneTargetY;
     private readonly Func<double>? rollCriticalPower;
     private string? permitOwner, queued;
-    private int restoredSequence = -1, riposteHitSequence = -1, breakHitSequence = -1;
+    private int restoredSequence = -1, riposteHitSequence = -1, breakHitSequence = -1, linkedKickSequence = -1;
 
     public bool IsSidestepping(CombatFighter fighter) => laneTargetY.HasValue && TickCount >= laneMoveAt &&
         fighter.Enemy?.Id == "roamer" && fighter.State == CombatState.Idle;
@@ -76,6 +77,22 @@ public sealed class CombatMatch
     {
         var stats = catalog.EveningStats(fight);
         return new(catalog, catalog.Wave(fight.WaveId), stats, null, null, movementBounds, fight.OpeningStamina(stats));
+    }
+
+    public static CombatMatch CreateStreetPair(CombatCatalog catalog, CombatBounds bounds, int? randomSeed = null)
+    {
+        var wave = catalog.Wave("b2") with { AdditionalAreaSkills = true };
+        var match = new CombatMatch(catalog, wave, catalog.Stats(CombatProgress.New(catalog)), null, randomSeed, bounds);
+        var mid = (bounds.Top + bounds.Bottom) / 2;
+        match.Player.X = bounds.Left + 64;
+        match.Player.Y = mid;
+        foreach (var enemy in match.Enemies)
+        {
+            var roamer = enemy.Enemy!.Id == "roamer";
+            enemy.X = bounds.Right - (roamer ? 34 : 64);
+            enemy.Y = mid + (roamer ? 18 : -12);
+        }
+        return match;
     }
 
     private CombatMatch(CombatCatalog catalog, CombatWave wave, CombatStats stats, int? initialHealth, int? randomSeed,
@@ -146,6 +163,40 @@ public sealed class CombatMatch
         var frame = Player.AttackFrame;
         if (earlySweepUntilFrame > 0 && (active is not { Id: "light2" } || frame >= earlySweepUntilFrame))
             earlySweepUntilFrame = 0;
+        if (Catalog.SplitControls) BufferSplitStrike(input, active, frame);
+        else BufferLegacyStrike(input, active, frame);
+        if (!input.LightPressed && !input.HeavyPressed && !input.KickPressed && !input.SweepPressed && Player.State != CombatState.Charging)
+        {
+            var area = input.AreaPressed && Wave.AreaSkill ? CombatMove.AreaSkillId :
+                input.GroundStompPressed && Wave.AdditionalAreaSkills ? CombatMove.GroundStompId :
+                input.OpeningPalmsPressed && Wave.AdditionalAreaSkills ? CombatMove.OpeningPalmsId : null;
+            if (area != null && AreaCooldownRemainingFor(area) == 0)
+            { queued = area; queueFrames = 6; }
+        }
+        if (input.DodgePressed) { queued = "dodge"; queueFrames = 6; earlySweepUntilFrame = 0; }
+    }
+
+    private void BufferSplitStrike(CombatInput input, CombatMove? active, int frame)
+    {
+        if (input.LightPressed && active?.Id != "light2")
+        {
+            if (active is { Id: "light1" } && frame >= active.Startup - 1) QueueStrike("light2", active);
+            else { queued = "light1"; queueFrames = 6; }
+        }
+        if (input.KickPressed)
+        {
+            earlySweepUntilFrame = 0;
+            if (active is { Id: "light2" } && frame >= active.Startup - 1 && frame < active.Total - 1)
+                QueueStrike("light3", active);
+            else if (active?.Id != "light2" || frame >= active.Total - 1)
+            { queued = "light3"; queueFrames = 6; }
+        }
+        if (input.SweepPressed && active is { Id: "light2" }) BufferSweep(active, frame, 4);
+        if (input.HeavyPressed) { queued = "charge"; queueFrames = 6; earlySweepUntilFrame = 0; }
+    }
+
+    private void BufferLegacyStrike(CombatInput input, CombatMove? active, int frame)
+    {
         if (input.LightPressed)
         {
             queued = "light1"; queueFrames = 6;
@@ -160,35 +211,26 @@ public sealed class CombatMatch
         if (input.HeavyPressed)
         {
             if (Wave.Footwork && active is { Id: "light2" })
-            {
-                if (Player.ConfirmedAttack)
-                {
-                    if (frame < active.Total - 1) QueueSweep(active);
-                }
-                else
-                {
-                    var window = Wave.SweepEarlyBufferFrames;
-                    var lastActiveFrame = active.Startup + active.Active - 1;
-                    if (window > 0 && frame >= active.Startup - window && frame < lastActiveFrame)
-                        earlySweepUntilFrame = Math.Min(frame + window, lastActiveFrame);
-                }
-            }
+                BufferSweep(active, frame, Wave.SweepEarlyBufferFrames);
             else { queued = "charge"; queueFrames = 6; }
         }
-        if (!input.LightPressed && !input.HeavyPressed && Player.State != CombatState.Charging)
-        {
-            var area = input.AreaPressed && Wave.AreaSkill ? CombatMove.AreaSkillId :
-                input.GroundStompPressed && Wave.AdditionalAreaSkills ? CombatMove.GroundStompId :
-                input.OpeningPalmsPressed && Wave.AdditionalAreaSkills ? CombatMove.OpeningPalmsId : null;
-            if (area != null && AreaCooldownRemainingFor(area) == 0)
-            { queued = area; queueFrames = 6; }
-        }
-        if (input.DodgePressed) { queued = "dodge"; queueFrames = 6; earlySweepUntilFrame = 0; }
     }
 
-    private void QueueSweep(CombatMove attack)
+    private void BufferSweep(CombatMove active, int frame, int window)
     {
-        queued = "sweep";
+        if (Player.ConfirmedAttack)
+        {
+            if (frame < active.Total - 1) QueueStrike("sweep", active);
+            return;
+        }
+        var lastActiveFrame = active.Startup + active.Active - 1;
+        if (window > 0 && frame >= active.Startup - window && frame < lastActiveFrame)
+            earlySweepUntilFrame = Math.Min(frame + window, lastActiveFrame);
+    }
+
+    private void QueueStrike(string id, CombatMove attack)
+    {
+        queued = id;
         queueFrames = attack.Total - Player.AttackFrame + 2;
     }
 
@@ -208,7 +250,7 @@ public sealed class CombatMatch
             }
             return;
         }
-        if (Wave.Footwork && queueFrames > 0 && Player.State == CombatState.Attack && Player.Attack is { } active &&
+        if (FootworkEnabled && queueFrames > 0 && Player.State == CombatState.Attack && Player.Attack is { } active &&
             Player.AttackFrame >= active.Startup + active.Active + LinkRecoveryFrames &&
             (active.Id == "light1" && queued == "light2" || active.Id == "light2" &&
                 (queued == "light3" || queued == "sweep" && Player.ConfirmedAttack)))
@@ -251,6 +293,7 @@ public sealed class CombatMatch
         if (id == CombatMove.AreaSkillId && Wave.SweepPowerMultiplier != 1)
             move = move with { Power = move.Power * Wave.SweepPowerMultiplier };
         if (!(linked ? Player.TryLinkAttack(move) : Player.TryAttack(move))) { EmptyStamina(); return false; }
+        if (linked && id == "light3") linkedKickSequence = Player.AttackSequence;
         if (move.IsAreaSkill)
         {
             areaReadyTicks[id] = TickCount + move.CooldownFrames;
@@ -314,8 +357,9 @@ public sealed class CombatMatch
             if (permitOwner != null && permitOwner != e.Id)
             {
                 var side = Enemies.IndexOf(e) % 2 == 0 ? -1 : 1;
-                var goalX = Math.Clamp(Player.X + (e.X >= Player.X ? 64 : -64), 92, 1188);
-                var goalY = Math.Clamp(Player.Y + side * 44, 390, 624);
+                var bounds = e.MovementBounds;
+                var goalX = Math.Clamp(Player.X + (e.X >= Player.X ? 64 : -64), bounds.Left, bounds.Right);
+                var goalY = Math.Clamp(Player.Y + side * 44, bounds.Top, bounds.Bottom);
                 var gapX = goalX - e.X; var gapY = goalY - e.Y;
                 var gap = Math.Sqrt(gapX * gapX + gapY * gapY);
                 if (gap > 4) e.Move(gapX / gap, gapY / gap, .6);
@@ -365,8 +409,9 @@ public sealed class CombatMatch
         if (Math.Abs(front.Y - laneY) > 14) return false;
 
         var preferredY = roamer.Y + roamer.RoamSide * LaneDetourDepth;
-        laneTargetY = preferredY is >= 390 and <= 624
-            ? preferredY : roamer.Y - roamer.RoamSide * LaneDetourDepth;
+        var bounds = roamer.MovementBounds;
+        laneTargetY = preferredY >= bounds.Top && preferredY <= bounds.Bottom
+            ? preferredY : Math.Clamp(roamer.Y - roamer.RoamSide * LaneDetourDepth, bounds.Top, bounds.Bottom);
         laneMoveAt = TickCount + LanePauseFrames;
         laneReadyAt = TickCount + LaneRepeatFrames;
         roamer.Move(0, 0, turn: false);
@@ -429,9 +474,11 @@ public sealed class CombatMatch
                         }
                     }
                     source.ConfirmHit();
-                    if (move.Id == "light2" && source.AttackFrame <= earlySweepUntilFrame && SweepCanBuffer)
-                        QueueSweep(move);
-                    if (move.Id == "light3" && Player.Stats.Weapon.ComboStaminaRestore > 0 && restoredSequence != source.AttackSequence)
+                    if (move.Id == "light2" && source.AttackFrame <= earlySweepUntilFrame &&
+                        (Catalog.SplitControls || SweepCanBuffer))
+                        QueueStrike("sweep", move);
+                    if (move.Id == "light3" && (!Catalog.SplitControls || source.AttackSequence == linkedKickSequence) &&
+                        Player.Stats.Weapon.ComboStaminaRestore > 0 && restoredSequence != source.AttackSequence)
                     {
                         restoredSequence = source.AttackSequence;
                         Statistics.StaminaReturns++;

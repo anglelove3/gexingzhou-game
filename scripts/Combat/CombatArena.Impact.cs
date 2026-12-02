@@ -95,7 +95,7 @@ public partial class CombatArena
         float t = (float)(hit.Age / .22); if (t >= 1) return;
         var ev = hit.Event; float weight = Weight(ev.MoveId);
         bool sweep = ev.MoveId == "sweep";
-        bool frontKick = ev.MoveId == "light3" && Match!.Wave.Footwork;
+        bool frontKick = ev.MoveId == "light3" && Match!.FootworkEnabled;
         var lowArea = Match!.Wave.AdditionalAreaSkills && ev.MoveId is CombatMove.GroundStompId or CombatMove.AreaSkillId;
         var center = new Vector2((float)ev.X, (float)ev.Y - (sweep || lowArea ? 15 : frontKick ? 63 : 74));
         bool blocked = ev.Kind == "block";
@@ -130,7 +130,7 @@ public partial class CombatArena
         var origin = feet + new Vector2(fighter.Facing * 22, fighter.Attack.Id switch
         {
             "sweep" => -16,
-            "light3" when Match!.Wave.Footwork && fighter.Enemy == null => -64,
+            "light3" when Match!.FootworkEnabled && fighter.Enemy == null => -64,
             _ => -76
         });
         float start = fighter.Facing > 0 ? -.9f : Mathf.Pi - .9f;

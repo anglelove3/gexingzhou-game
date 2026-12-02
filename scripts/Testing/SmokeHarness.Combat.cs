@@ -38,10 +38,10 @@ public partial class SmokeHarness
         Require(demo.Match == null && demo.Progress.Experience == 0, "Abandoning wave granted reward");
         Require(!demo.TryEquip("stick"), "Unowned equipment could be worn");
         Require(demo.StartWave(), "Pause-charge fixture failed");
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.K, Keycode = Key.K, Pressed = true });
+        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.U, Keycode = Key.U, Pressed = true });
         await Frames(29); Require(demo.Match!.Player.State == CombatState.Charging, "Charge fixture failed");
         KeyPress(Key.Escape); await Frames(2);
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.K, Keycode = Key.K, Pressed = false });
+        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.U, Keycode = Key.U, Pressed = false });
         KeyPress(Key.Escape); await Frames(30);
         Require(demo.Match.Statistics.HeavyAttacks == 0, "Pause released a stale charged attack without a new press");
         demo.ReturnToPreparation(); await Frames(3);
@@ -60,7 +60,8 @@ public partial class SmokeHarness
             SetKey(Key.A, input.MoveX < 0); SetKey(Key.D, input.MoveX > 0);
             SetKey(Key.W, input.MoveY < 0); SetKey(Key.S, input.MoveY > 0);
             SetKey(Key.J, input.LightPressed, input.LightPressed);
-            SetKey(Key.K, input.HeavyPressed || input.HeavyHeld, input.HeavyPressed);
+            SetKey(Key.K, input.KickPressed, input.KickPressed);
+            SetKey(Key.U, input.HeavyPressed || input.HeavyHeld, input.HeavyPressed);
             SetKey(Key.L, input.GuardHeld); SetKey(Key.Space, input.DodgePressed, input.DodgePressed);
         }
         foreach (var wave in demo.Catalog.Waves)

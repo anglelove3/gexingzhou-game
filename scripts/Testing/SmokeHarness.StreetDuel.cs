@@ -22,6 +22,12 @@ public partial class SmokeHarness
         Require(session.SaveCheckpoint().Success, "Could not seed the completed street checkpoint");
         var savePath = System.IO.Path.Combine(session.SaveDirectory, "save.json");
         var savedBytes = System.IO.File.ReadAllBytes(savePath);
+        var catalog = CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
+        var combatDirectory = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(session.SaveDirectory)!, "combat-v1");
+        Require(new CombatRepository(combatDirectory, catalog).Save(CombatProgress.New(catalog).Reward("a1", catalog)).Success,
+            "Could not seed independent practice progress");
+        var combatPath = System.IO.Path.Combine(combatDirectory, "save.json");
+        var combatBytes = System.IO.File.ReadAllBytes(combatPath);
         await Frames(3);
         Require(main.World.Interactions.SelectedId == "street-duel", "The unlocked spot must have normal E interaction");
         var waitingOpponent = target!.GetNode<Sprite2D>("Artwork");
@@ -147,7 +153,62 @@ public partial class SmokeHarness
                 session.Snapshot.Stage == SliceStage.SliceComplete && session.Flow == FlowState.Field, "The duel did not restore position and completed story");
             await Frames(3);
         }
+        foreach (var (key, move, count) in new[]
+        {
+            (Key.Q, CombatMove.AreaSkillId, 0), (Key.Q, CombatMove.AreaSkillId, 1), (Key.Q, CombatMove.AreaSkillId, 2),
+            (Key.E, CombatMove.GroundStompId, 0), (Key.E, CombatMove.GroundStompId, 1), (Key.E, CombatMove.GroundStompId, 2),
+            (Key.R, CombatMove.OpeningPalmsId, 0), (Key.R, CombatMove.OpeningPalmsId, 1), (Key.R, CombatMove.OpeningPalmsId, 2)
+        })
+        {
+            await Frames(20);
+            KeyPress(Key.E);
+            await Frames(3);
+            await Choose(main, 2);
+            var pair = main.GetNodeOrNull<CombatDemo>("StreetPair");
+            Require(pair?.Match is { Wave.AdditionalAreaSkills: true }, "The street menu must open a separate three-skill practice");
+            var match = pair!.Match!;
+            Require(match.Enemies.Select(e => e.Enemy!.Id).ToHashSet().SetEquals(new[] { "quick", "roamer" }),
+                "Street pair must include the quick fighter and the roamer");
+            var starts = new List<double>();
+            for (int index = 0; index < match.Enemies.Count; index++)
+            {
+                var fighter = match.Enemies[index];
+                fighter.Cooldown = 900;
+                fighter.X = match.Player.X + (index < count ? 24 + index * 12 : 151);
+                fighter.Y = match.Player.Y + (index == 0 ? -7 : 7);
+                fighter.Facing = -1;
+                if (move == CombatMove.GroundStompId && index < count)
+                    Require(fighter.TryAttack(pair.Catalog.Move("light1") with { Startup = 90 }), "Stomp fixture did not start an attack");
+                else fighter.Recover(85);
+                starts.Add(fighter.X);
+            }
+            KeyPress(key);
+            var affected = new HashSet<string>();
+            for (int step = 0; step < 22; step++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                affected.UnionWith(match.Events.Where(e => e.MoveId == move && e.Kind == "hit").Select(e => e.TargetId));
+            }
+            Require(pair.Screen == "fight" && !main.Choices.IsOpen && !main.Dialogue.IsOpen, "E in combat must stay in combat");
+            Require(affected.Count == count, $"{move} expected {count} target(s), got {affected.Count}");
+            if (move == CombatMove.AreaSkillId)
+                Require(match.Statistics.AreaDoubleHits == (count == 2 ? 1 : 0), "A round sweep must count one double hit");
+            if (count > 0 && move == CombatMove.GroundStompId)
+                Require(match.Enemies.Take(count).All(e => e.State != CombatState.Attack), "Stomp must interrupt their preparation");
+            if (count > 0 && move == CombatMove.OpeningPalmsId)
+                Require(match.Enemies.Take(count).Select((e, index) => e.X - starts[index]).All(push => push > 30), "Palms must push opponents away");
+            if (count == 2) await Capture("street-pair-" + move);
+            KeyPress(Key.Escape);
+            await Frames(4);
+            var report = main.Dialogue.GetNode<Label>("Panel/Content/Body/Text").Text;
+            Require(main.Dialogue.IsOpen && report.Contains("踏地震步") && report.Contains("推掌开路") && report.Contains("双中"),
+                "Street pair must report all three moves before returning");
+            await Finish(main);
+            Require(main.World.Player.Position == new Vector2(550, 520) && !main.IsNeighborhoodEvening,
+                "Pair practice must return to the ordinary street");
+        }
         Require(savedBytes.SequenceEqual(System.IO.File.ReadAllBytes(savePath)), "Street practice changed the story checkpoint");
+        Require(combatBytes.SequenceEqual(System.IO.File.ReadAllBytes(combatPath)), "Street practice changed independent combat progress");
         main = await Restart(main);
         Require(main.World.GetTarget("street-duel") is { IsActive: true } && main.GetNodeOrNull<CombatDemo>("StreetDuel") == null,
             "Completed story must reload with a fresh street practice spot");

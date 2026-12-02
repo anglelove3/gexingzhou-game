@@ -7,7 +7,7 @@ public static class CombatFootworkChecks
 {
     private static CombatMatch Bout(CombatCatalog? catalog = null)
     {
-        var c = catalog ?? CombatChecks.Catalog();
+        var c = catalog ?? CombatChecks.LegacyControlCatalog();
         var m = new CombatMatch(c, CombatProgress.New(c), "a1");
         var opponent = m.Enemies[0];
         opponent.X = m.Player.X + 30;
@@ -159,6 +159,7 @@ public static class CombatFootworkChecks
         {
             var current = CombatChecks.Catalog();
             var oldData = JsonNode.Parse(current.SourceJson)!;
+            oldData.AsObject().Remove("splitControls");
             oldData["balanceVersion"] = "combat-footwork-0.1";
             oldData["waves"]![0]!.AsObject().Remove("sweepEarlyBufferFrames");
             var old = CombatCatalog.Parse(oldData.ToJsonString());
@@ -195,6 +196,7 @@ public static class CombatFootworkChecks
         tests.Add(("CombatFootwork", "OldSnapshotKeepsLegacyLinkAndStandaloneKStillCharges", () =>
         {
             var data = JsonNode.Parse(File.ReadAllText("content/combat/combat.json"))!;
+            data.AsObject().Remove("splitControls");
             var oldWave = data["waves"]![0]!.AsObject();
             oldWave.Remove("footwork");
             oldWave.Remove("sweepEarlyBufferFrames");

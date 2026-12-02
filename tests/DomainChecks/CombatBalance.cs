@@ -87,7 +87,7 @@ public static class CombatBalance
             if (p.CanAct && p.Stamina < 42)
                 return new(MoveX: p.X < 140 ? 1 : p.X > 1140 ? -1 : -Math.Sign(dx), MoveY: match.TickCount % 300 < 150 ? 1 : -1);
             if (p.State == CombatState.Attack)
-                return new(LightPressed: p.Attack!.IsLight && p.Attack.Total - p.AttackFrame <= 7 && Math.Abs(dx) <= CombatAutomation.AttackDistance(match));
+                return CombatAutomation.ComboInput(match, dx);
             if (!p.CanAct) return default;
             if (strategy == 2)
             {

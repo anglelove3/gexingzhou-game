@@ -1,6 +1,7 @@
 {
   "version": "combat-0.1",
-  "balanceVersion": "combat-wave5-area-skills-0.1",
+  "balanceVersion": "combat-punch-kick-0.1",
+  "splitControls": true,
   "impactFeedback": true,
   "growth": {
     "health": 100, "attack": 14, "defense": 8, "stamina": 100,
@@ -35,7 +36,7 @@
       "lightCost": 0.75,
       "reach": 0.9,
       "heavyPower": 0.75,
-      "description": "轻击更快、更省耐力，重击与距离较弱。第三段造成有效非格挡伤害返还6耐力，每次出手最多一次。"
+      "description": "轻击更快、更省耐力，重击与距离较弱。双拳所接正踢有效命中返还6耐力，每次出手最多一次。"
     },
     {
       "id": "stick",
@@ -278,7 +279,7 @@
     {
       "id": "a1",
       "name": "一 · 拳脚对练",
-      "hint": "贴近快拳手并对齐脚底。J接拳接正踢；第二拳命中后可按K改接低扫腿。",
+      "hint": "贴近快拳手并对齐脚底。J、J 后按 K 正踢；第二拳命中可用下＋K 接低扫。",
       "footwork": true,
       "sweepEarlyBufferFrames": 4,
       "enemies": [
@@ -303,7 +304,7 @@
     {
       "id": "b1",
       "name": "二 · 破解守势",
-      "hint": "按住K蓄力后松开，破开正面防御。也可纵深绕到侧后方。",
+      "hint": "按住 U 蓄力后松开，破开正面防御。也可纵深绕到侧后方。",
       "enemies": [
         "guard"
       ],
@@ -334,7 +335,7 @@
       "additionalAreaSkills": true,
       "sweepPowerMultiplier": 1.2,
       "name": "三 · 应对围攻",
-      "hint": "聚拢时 Q 回身横扫 · 贴身 E 踏地震步 · 正面 R 推掌开路。遇到正面格挡可蓄力 K。",
+      "hint": "聚拢时 Q 回身横扫 · 贴身 E 踏地震步 · 正面 R 推掌开路。遇到正面格挡可蓄力 U。",
       "areaSkill": true,
       "enemies": [
         "guard",

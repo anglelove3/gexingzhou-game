@@ -73,7 +73,8 @@ public partial class SmokeHarness
                     blocked = new System.IO.FileStream(System.IO.Path.Combine(directory, "challenges-v1", "attempt-" + demo.ChallengeRecord!.AttemptId + ".lock"), System.IO.FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None);
                 var input = CombatAutomation.Decide(demo.Match);
                 SetKey(Key.A, input.MoveX < 0); SetKey(Key.D, input.MoveX > 0); SetKey(Key.W, input.MoveY < 0); SetKey(Key.S, input.MoveY > 0);
-                SetKey(Key.J, input.LightPressed, input.LightPressed); SetKey(Key.K, input.HeavyPressed || input.HeavyHeld, input.HeavyPressed); SetKey(Key.L, input.GuardHeld);
+                SetKey(Key.J, input.LightPressed, input.LightPressed); SetKey(Key.K, input.KickPressed, input.KickPressed);
+                SetKey(Key.U, input.HeavyPressed || input.HeavyHeld, input.HeavyPressed); SetKey(Key.L, input.GuardHeld);
                 await Frames(1);
             }
             foreach (var key in keys.ToArray()) SetKey(key, false);
@@ -164,11 +165,15 @@ public partial class SmokeHarness
             for (int frame = 0; frame < 480 && match.Result == CombatResult.Running; frame++)
             {
                 if (demo.Screen == "pause") { GetWindow().GrabFocus(); await Frames(3); demo.ResumeCombat(); continue; }
-                if (weapon == "gloves" && frame % 4 == 0) { KeyEvent(Key.J, true); KeyEvent(Key.J, false); }
+                if (weapon == "gloves" && frame % 4 == 0)
+                {
+                    var strike = match.Player.State == CombatState.Attack && match.Player.Attack?.Id == "light2" ? Key.K : Key.J;
+                    KeyEvent(strike, true); KeyEvent(strike, false);
+                }
                 if (weapon == "stick")
                 {
-                    if (frame == 0) KeyEvent(Key.K, true);
-                    if (frame == 28) KeyEvent(Key.K, false);
+                    if (frame == 0) KeyEvent(Key.U, true);
+                    if (frame == 28) KeyEvent(Key.U, false);
                     if (frame == 35) { enemy.SetGuard(false); enemy.SetGuard(true); }
                 }
                 if (weapon == "wraps")
@@ -184,7 +189,7 @@ public partial class SmokeHarness
                 await Frames(1);
                 if (match.Statistics.StaminaReturns > 0 || match.Statistics.BreakHits > 0 || match.Statistics.RiposteHits > 0) break;
             }
-            KeyEvent(Key.J, false); KeyEvent(Key.K, false); KeyEvent(Key.L, false);
+            KeyEvent(Key.J, false); KeyEvent(Key.K, false); KeyEvent(Key.U, false); KeyEvent(Key.L, false);
             Require(weapon switch { "gloves" => match.Statistics.StaminaReturns > 0, "stick" => match.Statistics.BreakHits > 0,
                 _ => match.Statistics.PerfectGuards > 0 && match.Statistics.RiposteHits > 0 }, "Physical weapon trigger failed " + weapon);
             await Capture("build-trigger-" + weapon);

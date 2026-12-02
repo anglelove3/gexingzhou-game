@@ -4,7 +4,8 @@ public enum CombatState { Idle, Attack, Charging, Guard, Dodge, Hurt, Down, Risi
 public readonly record struct CombatBounds(double Left, double Top, double Right, double Bottom);
 public readonly record struct CombatInput(double MoveX = 0, double MoveY = 0, bool LightPressed = false,
     bool HeavyPressed = false, bool HeavyHeld = false, bool HeavyReleased = false, bool GuardHeld = false, bool DodgePressed = false,
-    bool AreaPressed = false, bool GroundStompPressed = false, bool OpeningPalmsPressed = false);
+    bool AreaPressed = false, bool GroundStompPressed = false, bool OpeningPalmsPressed = false,
+    bool KickPressed = false, bool SweepPressed = false);
 public readonly record struct CombatHit(bool Applied, int Damage, bool Blocked, bool GuardBroken, bool KnockedDown,
     bool PerfectGuard = false, bool BreakBonus = false, bool Critical = false);
 

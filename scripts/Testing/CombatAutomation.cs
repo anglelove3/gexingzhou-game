@@ -20,7 +20,7 @@ public static class CombatAutomation
         if (p.State == CombatState.Charging)
             return new CombatInput(MoveX: x, MoveY: y, HeavyHeld: p.StateFrame < 28, HeavyReleased: p.StateFrame >= 28);
         if (p.State == CombatState.Attack)
-            return new CombatInput(MoveX: x, MoveY: y, LightPressed: p.Attack!.IsLight && p.Attack.Total - p.AttackFrame <= 7 && Math.Abs(dx) <= AttackDistance(match));
+            return ComboInput(match, dx) with { MoveX = x, MoveY = y };
         if (!p.CanAct) return default;
         var incoming = match.Enemies.FirstOrDefault(f => f.Enemy?.Id == "leader" && f.State == CombatState.Attack &&
             f.AttackFrame < f.Attack!.Startup + f.LastActiveOffset && Math.Abs(f.X - p.X) <= 75 && Math.Abs(f.Y - p.Y) <= 26);
@@ -30,5 +30,13 @@ public static class CombatAutomation
             (e.State == CombatState.Recovery || e.State == CombatState.Attack && e.AttackFrame >= e.Attack!.Startup + e.LastActiveOffset);
         bool close = Math.Abs(dx) <= AttackDistance(match, heavy ? "charged" : "light1") && Math.Abs(dy) <= 18;
         return new CombatInput(MoveX: x, MoveY: y, LightPressed: close && !heavy, HeavyPressed: close && heavy, HeavyHeld: close && heavy);
+    }
+
+    public static CombatInput ComboInput(CombatMatch match, double dx)
+    {
+        var p = match.Player;
+        if (p.Attack is not { IsLight: true } attack || attack.Total - p.AttackFrame > 7 || Math.Abs(dx) > AttackDistance(match))
+            return default;
+        return match.Catalog.SplitControls && attack.Id == "light2" ? new(KickPressed: true) : new(LightPressed: true);
     }
 }

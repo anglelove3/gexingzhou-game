@@ -54,6 +54,13 @@ public partial class SmokeHarness
             KeyPress(Key.J);
             await Frames(4);
             Require(bout.Statistics.LightAttacks == 1 && !main.Journal.IsOpen, "J must reach the spar without opening the street journal");
+            if (outcome == "skip")
+            {
+                bout.Enemies[0].Cooldown = 900;
+                await WaitUntil(() => bout.Player.CanAct, "story spar hand-off from J to K");
+                KeyPress(Key.K);
+                await WaitUntil(() => bout.Player.Attack?.Id == "light3", "K during the optional story spar");
+            }
             KeyPress(Key.F5);
             await Frames(2);
             Require(session.ManualSaves.Load().Status == LoadStatus.NotFound, "Sparring must not replace a manual story slot");

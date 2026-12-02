@@ -22,6 +22,7 @@ public partial class CombatDemo : Control
     private Vector2 storySparOrigin;
     private int storySparRemaining;
     private CombatBounds? streetDuelBounds;
+    private bool streetPair;
     private Func<(Vector2 Origin, Vector2 Scale)>? streetProjection;
     private bool streetDuelSweepHit;
     private bool streetDuelCounterHit;
@@ -30,6 +31,13 @@ public partial class CombatDemo : Control
     private EveningFightMetrics? eveningMetrics;
     private int eveningCueUntil = -1;
     public EveningFightRecord? EveningResult => eveningFight is { } fight ? eveningMetrics?.Result(fight) : null;
+    public string StreetPairReport()
+    {
+        var stats = Match!.Statistics;
+        return $"回身横扫 · 命中 {stats.AreaHits} · 双中 {stats.AreaDoubleHits} 次 · 伤害 {stats.AreaDamage}\n"
+            + $"踏地震步 · 命中 {stats.GroundStomp?.Hits ?? 0} · 伤害 {stats.GroundStomp?.Damage ?? 0}\n"
+            + $"推掌开路 · 命中 {stats.OpeningPalms?.Hits ?? 0} · 伤害 {stats.OpeningPalms?.Damage ?? 0}";
+    }
     public string StreetDuelFeedback => Match!.Result switch
     {
         _ when streetDuelCounterHit => "street.duel.counter",
@@ -45,7 +53,9 @@ public partial class CombatDemo : Control
     private const string PrepActions = "Prepare/Footer/Content/Actions/";
     private const string Pause = "Pause/Panel/Scroll/Content/";
     private const string ResultPath = "Result/Panel/Scroll/Content/";
-    private static readonly Key[] CombatKeys = { Key.W, Key.A, Key.S, Key.D, Key.Up, Key.Down, Key.Left, Key.Right, Key.J, Key.K, Key.L, Key.Q, Key.E, Key.R, Key.Space };
+    private static readonly Key[] CombatKeys = { Key.W, Key.A, Key.S, Key.D, Key.Up, Key.Down, Key.Left, Key.Right, Key.J, Key.K, Key.U, Key.L, Key.Q, Key.E, Key.R, Key.Space };
+    private bool SplitControls => (Match?.Catalog ?? Catalog).SplitControls;
+    private Key HeavyKey => SplitControls ? Key.U : Key.K;
 
     public void ConfigureStorySpar(Vector2 origin, Action finished)
     {
@@ -66,6 +76,12 @@ public partial class CombatDemo : Control
         eveningFight = fight;
     }
 
+    public void ConfigureStreetPair(CombatBounds bounds, Func<(Vector2 Origin, Vector2 Scale)> projection, Action finished)
+    {
+        ConfigureStreetDuel(bounds, projection, finished);
+        streetPair = true;
+    }
+
     private void ObserveEveningFight(CombatMatch match)
     {
         eveningMetrics!.ObserveStep();
@@ -79,7 +95,7 @@ public partial class CombatDemo : Control
 
     private bool StreetCounterAvailable()
     {
-        if (!streetDuelBounds.HasValue || Match is not { Result: CombatResult.Running } match) return false;
+        if (streetPair || !streetDuelBounds.HasValue || Match is not { Result: CombatResult.Running } match) return false;
         var opponent = match.Enemies[0];
         return blockedSequence == opponent.AttackSequence && match.CanCounterQuickOpponent(opponent);
     }
@@ -134,19 +150,24 @@ public partial class CombatDemo : Control
     {
         Progress = CombatProgress.New(Catalog);
         attemptProgress = Progress;
-        Match = eveningFight is { } fight ? CombatMatch.CreateEvening(Catalog, fight, streetDuelBounds) :
+        Match = streetPair ? CombatMatch.CreateStreetPair(Catalog, streetDuelBounds!.Value) :
+            eveningFight is { } fight ? CombatMatch.CreateEvening(Catalog, fight, streetDuelBounds) :
             new(Catalog, Progress, "a1", movementBounds: streetDuelBounds);
-        var opponent = Match.Enemies.Single();
         if (streetDuelBounds is { } bounds)
         {
-            Match.Player.X = bounds.Left + 64;
-            opponent.X = bounds.Right - 64;
-            Match.Player.Y = opponent.Y = (bounds.Top + bounds.Bottom) / 2;
+            if (!streetPair)
+            {
+                var opponent = Match.Enemies.Single();
+                Match.Player.X = bounds.Left + 64;
+                opponent.X = bounds.Right - 64;
+                Match.Player.Y = opponent.Y = (bounds.Top + bounds.Bottom) / 2;
+            }
             arena.FootBoundary = new Rect2((float)bounds.Left, (float)bounds.Top,
                 (float)(bounds.Right - bounds.Left), (float)(bounds.Bottom - bounds.Top));
         }
         else
         {
+            var opponent = Match.Enemies.Single();
             Match.Player.X = storySparOrigin.X;
             Match.Player.Y = opponent.Y = storySparOrigin.Y;
             opponent.X = storySparOrigin.X + 56;
@@ -157,11 +178,6 @@ public partial class CombatDemo : Control
         GetNode<Control>("Letterbox").Hide();
         GetNode<Control>("Hud/Top").Visible = streetDuelBounds.HasValue;
         if (streetDuelBounds.HasValue) BindFightBars();
-        GetNode<Label>("Hud/Hint").Text = eveningFight?.Opponent == EveningOpponent.Guard
-            ? "WASD 走位    L 格挡    J 轻击    K 蓄力    Space 闪避"
-            : streetDuelBounds.HasValue
-            ? "WASD 走位    L 格挡    J 连击    K 蓄力 / 接低扫    Space 闪避"
-            : "WASD 走位    L 格挡    J 还拳";
         var hint = GetNode<Label>("Hud/Wave");
         hint.AddThemeConstantOverride("outline_size", 5);
         hint.AddThemeColorOverride("font_outline_color", new Color(.04f, .05f, .03f, .9f));
@@ -199,6 +215,10 @@ public partial class CombatDemo : Control
         var style = (StyleBoxFlat)panel.GetThemeStylebox("panel").Duplicate();
         style.ContentMarginTop = 70; style.ContentMarginBottom = 108; panel.AddThemeStyleboxOverride("panel", style);
         BindFightBars();
+        if (Catalog.SplitControls) GetNode<Label>(Prep + "Controls").Text =
+            "WASD / 方向键移动 · J 拳 · K 正踢 · U 重击／蓄力 · L 防御 · Space 闪避\n"
+            + "双拳后 K 接正踢，第二拳有效命中后下＋K 接低扫。\n"
+            + "I 查看装备 · Esc 暂停。每波结束保存成长。";
         GetNode<Label>("Hud/Wave").AddThemeConstantOverride("outline_size", 5);
         GetNode<Label>("Hud/Wave").AddThemeColorOverride("font_outline_color", new Color(.04f, .05f, .03f, .9f));
         GetNode<Button>(PrepActions + "Start").Pressed += () => StartWave();
@@ -275,6 +295,16 @@ public partial class CombatDemo : Control
         Screen = screen; GetNode<Control>("Prepare").Visible = screen == "prepare";
         GetNode<Control>("Pause").Visible = screen == "pause"; GetNode<Control>("Result").Visible = screen is "result" or "history";
         GetNode<Control>("Hud").Visible = screen is "fight" or "pause" or "finish";
+        if (screen == "fight" && SplitControls)
+        {
+            GetNode<Label>("Hud/Hint").Text = storySparFinished != null && !streetDuelBounds.HasValue
+                ? "WASD 走位    J 出拳    K 正踢    L 格挡"
+                : "WASD 走位    J 出拳    K 正踢    U 重击／蓄力    L 格挡    Space 闪避";
+            GetNode<Label>(Pause + "HelpText").Text =
+                "J 接两拳，转身拳收势按 K 接正踢。\n第二拳有效命中后，下方向（S 或 ↓）＋K 接低扫。\n"
+                + "U 点按重击，按住约半秒后松开可蓄力破防。\nL 朝向对手时格挡。Space 闪避耗 24 耐力。\n"
+                + "看见耐力不足时退开恢复，纵深移动能避开攻击线。";
+        }
         audio.SetPaused(screen is not ("fight" or "finish")); ClearCombatInput(); accumulator = 0;
     }
 
@@ -397,7 +427,7 @@ public partial class CombatDemo : Control
         if (!key.Pressed)
         {
             held.Remove(code); suppressed.Remove(code);
-            if (code == Key.K && Screen == "fight") pendingInput = pendingInput with { HeavyReleased = true };
+            if (Screen == "fight" && code == HeavyKey) pendingInput = pendingInput with { HeavyReleased = true };
             return;
         }
         if (choices.IsOpen)
@@ -429,17 +459,21 @@ public partial class CombatDemo : Control
         }
         if (Screen == "prepare" && code == Key.I) { GetNode<Button>(Prep + "Equipment/" + Progress.Equipment["weapon"]).GrabFocus(); return; }
         if (Screen != "fight" || !focused || suppressed.Contains(code) || !CombatKeys.Contains(code)) return;
-        if (storySparFinished != null && (code is Key.Q or Key.E or Key.R ||
-            !streetDuelBounds.HasValue && code is Key.K or Key.Space))
+        if (storySparFinished != null && !streetDuelBounds.HasValue && (code == HeavyKey || code == Key.Space))
         {
             GetViewport().SetInputAsHandled();
             return;
         }
         held.Add(code);
+        var kick = SplitControls && code == Key.K;
+        var sweep = kick && Match?.Player is { State: CombatState.Attack, Attack.Id: "light2" } &&
+            (storySparFinished == null || streetDuelBounds.HasValue) && Down(Key.S, Key.Down);
         pendingInput = pendingInput with
         {
             LightPressed = pendingInput.LightPressed || code == Key.J,
-            HeavyPressed = pendingInput.HeavyPressed || code == Key.K,
+            HeavyPressed = pendingInput.HeavyPressed || code == HeavyKey,
+            KickPressed = pendingInput.KickPressed || kick && !sweep,
+            SweepPressed = pendingInput.SweepPressed || sweep,
             DodgePressed = pendingInput.DodgePressed || code == Key.Space,
             AreaPressed = pendingInput.AreaPressed || code == Key.Q,
             GroundStompPressed = pendingInput.GroundStompPressed || code == Key.E,
@@ -468,7 +502,7 @@ public partial class CombatDemo : Control
             {
                 MoveX = (Down(Key.D, Key.Right) ? 1 : 0) - (Down(Key.A, Key.Left) ? 1 : 0),
                 MoveY = (Down(Key.S, Key.Down) ? 1 : 0) - (Down(Key.W, Key.Up) ? 1 : 0),
-                HeavyHeld = Down(Key.K), GuardHeld = Down(Key.L)
+                HeavyHeld = Down(HeavyKey), GuardHeld = Down(Key.L)
             };
             pendingInput = default; accumulator -= 1d / 60;
             var counterWasAvailable = StreetCounterAvailable();
@@ -478,7 +512,7 @@ public partial class CombatDemo : Control
                 PlayEvents(Match.Events);
                 if (streetDuelBounds.HasValue)
                 {
-                    TrackStreetDuelFeedback(Match, counterWasAvailable);
+                    if (!streetPair) TrackStreetDuelFeedback(Match, counterWasAvailable);
                     if (eveningFight != null) ObserveEveningFight(Match);
                     if (Match.Result != CombatResult.Running) FinishStorySpar();
                 }
@@ -588,10 +622,11 @@ public partial class CombatDemo : Control
         {
             var cue = eveningFight?.Opponent == EveningOpponent.Guard ? "留意守势与距离。" : "看清起手，再还拳。";
             if (Match.TickCount < eveningCueUntil)
-                cue = eveningFight!.Opponent == EveningOpponent.Quick ? "观察提示 · 起手时先准备格挡" : "观察提示 · K 蓄力破防或绕侧";
+                cue = eveningFight!.Opponent == EveningOpponent.Quick ? "观察提示 · 起手时先准备格挡" : "观察提示 · U 蓄力破防或绕侧";
             if (focused && StreetCounterAvailable())
                 cue = p.State == CombatState.Guard ? "松开 L，按 J 还拳" : "按 J 还拳";
-            var title = eveningFight == null ? "街边对练" : "街区的一晚 · " + p.Stats.Weapon.Name;
+            if (streetPair) cue = "Q 回身横扫 · E 踏地震步 · R 推掌开路";
+            var title = streetPair ? "双人短练" : eveningFight == null ? "街边对练" : "街区的一晚 · " + p.Stats.Weapon.Name;
             waveHint.Text = title + "\n" + cue;
         }
         else waveHint.Text = wave.Name + "\n" + WaveInstruction(wave) + positioningHint + challengeHint;
@@ -602,9 +637,9 @@ public partial class CombatDemo : Control
             arena.FifthWaveHudBottom = arena.ToLocal(new Vector2(0, bottom)).Y;
         }
         var action = GetNode<Label>("Hud/Top/Content/Action");
-        if (wave.Footwork && p.State == CombatState.Attack)
+        if (Match.FootworkEnabled && p.State == CombatState.Attack)
             action.Text = p.Attack!.Id switch { "light1" => "快拳", "light2" => "转身拳", "light3" => "正踢", _ => action.Text };
-        if (Match.SweepCanBuffer) action.Text += " · J正踢 / K低扫腿（24耐力）";
+        if (Match.SweepCanBuffer) action.Text += SplitControls ? " · K 正踢 / 下＋K 低扫（24耐力）" : " · J正踢 / K低扫腿（24耐力）";
         else if (p.CanDodgeCancel && p.DodgeReady) action.Text += " · Space闪避衔接（24耐力）";
         if (wave.AreaSkill)
             action.Text += " · " + AreaStatus("Q", CombatMove.AreaSkillId);
@@ -621,7 +656,7 @@ public partial class CombatDemo : Control
 
     private static string WaveInstruction(CombatWave wave) => wave is { Id: "b2", AreaSkill: true }
         ? (wave.LaneBlocking ? "横移让快拳手挡在前，游走手会停步绕侧。\n" : "") +
-          "两人快靠拢时提前按 Q 回身横扫，留意对手起手。J 有效命中偶尔暴击。"
+          "两人快靠拢时提前按 Q 回身横扫，留意对手起手。轻击与正踢有效命中偶尔暴击。"
         : wave.Hint;
 
     public Godot.Collections.Dictionary ReadCombatState()

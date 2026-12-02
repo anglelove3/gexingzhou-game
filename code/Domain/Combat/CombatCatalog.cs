@@ -97,6 +97,7 @@ public sealed class CombatCatalog
     public string Version { get; init; } = "";
     public string BalanceVersion { get; init; } = "combat-base-0.1";
     public bool ImpactFeedback { get; init; }
+    public bool SplitControls { get; init; }
     [System.Text.Json.Serialization.JsonIgnore]
     public string ConfigHash { get; private set; } = "";
     [System.Text.Json.Serialization.JsonIgnore]
@@ -164,7 +165,7 @@ public sealed class CombatCatalog
             if (c.Waves.Sum(w => (long)w.Experience) != c.ExperienceCap) throw new ArgumentException("经验预算异常。");
             foreach (var id in new[] { "wraps", "jacket", "trainers" }) c.Item(id);
             foreach (var id in new[] { "light1", "light2", "light3", "heavy", "charged" }) c.Move(id);
-            var hasSweep = c.Waves.Any(w => w.Footwork);
+            var hasSweep = c.SplitControls || c.Waves.Any(w => w.Footwork);
             var hasArea = c.Waves.Any(w => w.AreaSkill);
             var hasAdvancedArea = c.Waves.Any(w => w.AdditionalAreaSkills);
             if (hasSweep != c.Moves.Any(m => m.Id == "sweep") ||

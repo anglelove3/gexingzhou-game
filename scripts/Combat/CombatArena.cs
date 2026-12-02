@@ -322,7 +322,7 @@ public partial class CombatArena : Node2D
         var texture = f.Enemy == null ? player : opponents;
         var areaPose = f.Enemy == null && Match!.Wave.AdditionalAreaSkills ? AreaSkillPose(f) : null;
         var footworkPose = f.Enemy == null && areaPose == null &&
-            (Match!.Wave.Footwork || f.Attack?.Id == CombatMove.AreaSkillId) ? FootworkPose(f) : null;
+            (Match!.FootworkEnabled || f.Attack?.Id == CombatMove.AreaSkillId) ? FootworkPose(f) : null;
         if (areaPose.HasValue)
         {
             var isSweep = f.Attack!.Id == CombatMove.AreaSkillId;
