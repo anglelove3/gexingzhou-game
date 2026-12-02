@@ -30,7 +30,7 @@ public partial class CombatDemo : Control
     private EveningFight? eveningFight;
     private EveningFightMetrics? eveningMetrics;
     private int eveningCueUntil = -1;
-    public EveningFightRecord? EveningResult => eveningFight is { } fight ? eveningMetrics?.Result(fight) : null;
+    public EveningFightRecord? EveningResult => eveningFight is { } fight ? eveningMetrics?.Result(fight, streetDuelCounterHit) : null;
     public string StreetPairReport()
     {
         var stats = Match!.Statistics;

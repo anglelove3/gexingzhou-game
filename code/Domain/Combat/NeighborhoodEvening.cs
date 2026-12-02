@@ -13,7 +13,7 @@ public sealed record EveningFight(EveningOpponent Opponent, EveningWeapon Weapon
 // A running match at settlement means the player chose to leave.
 public sealed record EveningFightRecord(EveningFight Fight, CombatResult Result, double Seconds, int Health,
     double OpeningStamina, double? FirstContactStamina, double FirstFiveSecondsMinimum, int EmptyStamina,
-    int Attacks = 0, int Hits = 0);
+    int Attacks = 0, int Hits = 0, bool CounterHit = false, bool ChargedHit = false);
 
 public sealed class NeighborhoodEvening
 {
@@ -33,6 +33,7 @@ public sealed class NeighborhoodEvening
     public EveningWeapon? NextWeapon { get; private set; }
     public IReadOnlyList<EveningFightRecord> Fights => fights;
     public IReadOnlyCollection<EveningOpponent> Observed => observed;
+    public int FatigueAfterRest => Math.Max(0, Fatigue - RestRecovery);
     public bool CanRest => CanPrepare && Fatigue > 0 && !Rested;
     public bool CanBorrow => CanPrepare && !Borrowed.HasValue;
     public bool CanObserve(EveningOpponent opponent) => CanPrepare && Unfought(opponent) && !observed.Contains(opponent);
@@ -49,7 +50,7 @@ public sealed class NeighborhoodEvening
     {
         if (!CanRest) return false;
         TimeRemaining -= PreparationCost;
-        Fatigue = Math.Max(0, Fatigue - RestRecovery);
+        Fatigue = FatigueAfterRest;
         Rested = true;
         return true;
     }
@@ -96,6 +97,7 @@ public sealed class EveningFightMetrics
     private double? firstContact;
     private double firstFiveMinimum;
     private int hits;
+    private bool chargedHit;
 
     public EveningFightMetrics(CombatMatch match)
     {
@@ -108,10 +110,15 @@ public sealed class EveningFightMetrics
         if (match.TickCount <= 300) firstFiveMinimum = Math.Min(firstFiveMinimum, match.Player.Stamina);
         if (!firstContact.HasValue && match.Events.Any(e => e.Kind is "hit" or "block" or "break" or "down"))
             firstContact = match.Player.Stamina;
-        hits += match.Events.Count(e => e.SourceId == match.Player.Id && e.Damage > 0 && e.Kind is "hit" or "break" or "down");
+        foreach (var hit in match.Events)
+        {
+            if (hit.SourceId != match.Player.Id || hit.Damage <= 0 || hit.Kind is not ("hit" or "break" or "down")) continue;
+            hits++;
+            chargedHit |= hit.MoveId == "charged" && hit.TargetId == match.Enemies[0].Id;
+        }
     }
 
-    public EveningFightRecord Result(EveningFight fight) => new(fight, match.Result, match.Statistics.ActiveSeconds,
+    public EveningFightRecord Result(EveningFight fight, bool counterHit = false) => new(fight, match.Result, match.Statistics.ActiveSeconds,
         match.Player.Health, openingStamina, firstContact, firstFiveMinimum, match.Statistics.EmptyStamina,
-        match.Statistics.LightAttacks + match.Statistics.HeavyAttacks, hits);
+        match.Statistics.LightAttacks + match.Statistics.HeavyAttacks, hits, counterHit, chargedHit);
 }

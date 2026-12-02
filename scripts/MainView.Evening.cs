@@ -31,7 +31,9 @@ public partial class MainView
         }
         eveningOrigin = SafeSavePosition;
         evening = new NeighborhoodEvening();
-        ShowNonBlockingNotice("街区的一晚", "街口约战 · 报刊亭观察 · 汤店休息");
+        ShowNonBlockingNotice("街区的一晚",
+            $"时间 {NeighborhoodEvening.TimeBudget} 格，每场约战 {NeighborhoodEvening.DuelCost} 格。"
+            + $"若打两场，可用 {NeighborhoodEvening.TimeBudget - 2 * NeighborhoodEvening.DuelCost} 格做准备。");
     }
 
     private string? EveningStatus()
@@ -39,8 +41,7 @@ public partial class MainView
         if (evening is not { } run) return null;
         var caption = $"街区的一晚 · 时间 {run.TimeRemaining}/{NeighborhoodEvening.TimeBudget}\n疲劳 {run.Fatigue} · 约战 {run.Fights.Count}/2";
         if (run.NextWeapon is { } weapon) caption += "\n下场借用 " + WeaponName(weapon);
-        if (goalExpanded) caption += "\n报刊亭观察 · 汤店休息";
-        return caption;
+        return caption + "\n街口约战与借用 · 报刊亭观察 · 汤店休息";
     }
 
     public string? EveningCaption(Interactable target) => target.ActionId switch
@@ -93,8 +94,9 @@ public partial class MainView
 
     private void PreviewEveningFight(EveningFight fight)
     {
-        var stats = eveningCatalog!.EveningStats(fight);
-        var title = $"{OpponentName(fight.Opponent)} · {stats.Weapon.Name}\n开局耐力 {fight.OpeningStamina(stats):0}/{stats.Stamina}";
+        var remaining = evening!.TimeRemaining - NeighborhoodEvening.DuelCost;
+        var title = $"{OpponentName(fight.Opponent)} · {WeaponName(fight.Weapon)}\n"
+            + $"开局耐力 {OpeningStaminaText(fight)} · 约战后剩余 {remaining} 格";
         if (fight.Observed) title += "\n" + OpponentTip(fight.Opponent);
         Choices.Open(title, new (string, Action)[]
         {
@@ -114,8 +116,15 @@ public partial class MainView
     private void FinishEveningFight(CombatDemo spar)
     {
         if (evening is not { } run || spar.EveningResult is not { } finished || !run.Settle(finished)) return;
-        if (run.IsComplete) ShowEveningSummary();
-        else ShowNonBlockingNotice(OpponentName(finished.Fight.Opponent), $"{ResultName(finished.Result)} · 疲劳 {run.Fatigue}");
+        if (run.IsComplete)
+        {
+            ShowEveningSummary();
+            return;
+        }
+        var next = NextEveningFight(run);
+        var preview = next == null ? "今晚已无法再约战" : $"下场开局耐力 {OpeningStaminaText(next)}";
+        ShowNonBlockingNotice(OpponentName(finished.Fight.Opponent),
+            $"{ResultName(finished.Result)} · 剩余 {run.TimeRemaining} 格 · {preview}");
     }
 
     private void OpenEveningObservation()
@@ -124,7 +133,7 @@ public partial class MainView
         var options = new List<(string, Action)>();
         foreach (var opponent in EveningOpponents.Where(run.CanObserve))
             options.Add(("观察" + OpponentName(opponent), () => ConfirmEveningPreparation(
-                "观察" + OpponentName(opponent) + " · 下次约战时获得临场提示", () => run.Observe(opponent), OpenEveningObservation)));
+                "观察" + OpponentName(opponent) + " · 与他约战时可获得一次临场提示", () => run.Observe(opponent), OpenEveningObservation)));
         if (options.Count == 0)
         {
             ShowNonBlockingNotice("报刊亭", "今晚暂时没有可以观察的对手。");
@@ -139,8 +148,8 @@ public partial class MainView
         var run = evening!;
         Choices.Open("借一件武器给下一场用。\n轻拳套出手快，练习短棍擅长距离与破防。", new (string, Action)[]
         {
-            ("轻拳套", () => ConfirmEveningPreparation("下场借用轻拳套", () => run.Borrow(EveningWeapon.Gloves), OpenEveningBorrow)),
-            ("练习短棍", () => ConfirmEveningPreparation("下场借用练习短棍", () => run.Borrow(EveningWeapon.Stick), OpenEveningBorrow)),
+            ("轻拳套", () => ConfirmEveningPreparation("借用轻拳套 · 仅下一场生效", () => run.Borrow(EveningWeapon.Gloves), OpenEveningBorrow)),
+            ("练习短棍", () => ConfirmEveningPreparation("借用练习短棍 · 仅下一场生效", () => run.Borrow(EveningWeapon.Stick), OpenEveningBorrow)),
             ("返回", OpenEveningHub)
         });
     }
@@ -153,13 +162,21 @@ public partial class MainView
             ShowNonBlockingNotice("汤店", run.Rested ? "今晚已经歇过一次。" : "现在不用休息。");
             return;
         }
-        ConfirmEveningPreparation($"歇一会儿 · 疲劳 {run.Fatigue} → {Math.Max(0, run.Fatigue - NeighborhoodEvening.RestRecovery)}", run.Rest, () => {});
+        var restedFatigue = run.FatigueAfterRest;
+        var title = $"歇一会儿 · 疲劳 {run.Fatigue} → {restedFatigue}";
+        if (run.TimeRemaining - NeighborhoodEvening.PreparationCost >= NeighborhoodEvening.DuelCost &&
+            NextEveningFight(run) is { } next)
+            title += $"\n下场开局耐力 {OpeningStaminaText(next)} → {OpeningStaminaText(next with { Fatigue = restedFatigue })}";
+        ConfirmEveningPreparation(title, run.Rest, () => {});
     }
 
     private void ConfirmEveningPreparation(string title, Func<bool> apply, Action back)
     {
-        if (evening!.TimeRemaining == NeighborhoodEvening.DuelCost)
-            title += "\n花掉这格时间后，今晚将无法再约战。";
+        var time = evening!.TimeRemaining;
+        if (time <= NeighborhoodEvening.DuelCost)
+            title = (time == NeighborhoodEvening.DuelCost
+                ? "花掉这格时间后，今晚将无法再约战。"
+                : "今晚已无法再约战。") + "\n" + title;
         Choices.Open(title, new (string, Action)[]
         {
             ("确认 · 1 格", () => { if (apply() && evening!.IsComplete) ShowEveningSummary(); }),
@@ -190,6 +207,7 @@ public partial class MainView
         if (run.Borrowed is { } weapon) preparation.Add("借用" + WeaponName(weapon));
         var report = new List<string>
         {
+            EveningClosingLine(run.Fights.LastOrDefault()),
             $"用时 {NeighborhoodEvening.TimeBudget - run.TimeRemaining}/{NeighborhoodEvening.TimeBudget} 格 · 疲劳 {run.Fatigue} · 胜 {run.Fights.Count(f => f.Result == CombatResult.Won)}/2",
             "准备 · " + (preparation.Count > 0 ? string.Join("、", preparation) : run.Fights.Count == 0 ? "未做准备" : "直接赴约")
         };
@@ -202,7 +220,7 @@ public partial class MainView
         foreach (var opponent in EveningOpponents.Where(o => run.Fights.All(f => f.Fight.Opponent != o)))
             report.Add(OpponentName(opponent) + " · 未约战");
         eveningSummaryOpen = true;
-        Dialogue.ShowText("这一晚的记录", string.Join("\n", report), LeaveEvening, bodyLines: 6);
+        Dialogue.ShowText("这一晚的记录", string.Join("\n", report), LeaveEvening, bodyLines: 7);
     }
 
     private void LeaveEvening()
@@ -251,4 +269,31 @@ public partial class MainView
     private static string ResultName(CombatResult result) => result switch { CombatResult.Won => "胜利", CombatResult.Lost => "落败", _ => "提前收手" };
     private static string OpponentTip(EveningOpponent opponent) => opponent == EveningOpponent.Quick
         ? "看见起手先格挡，收招时近身还拳。" : "正面守势出现后可用 U 蓄力破防，或从侧面绕入。";
+
+    private static EveningFight? NextEveningFight(NeighborhoodEvening run)
+    {
+        foreach (var opponent in EveningOpponents)
+            if (run.Preview(opponent) is { } fight) return fight;
+        return null;
+    }
+
+    private string OpeningStaminaText(EveningFight fight)
+    {
+        var stats = eveningCatalog!.EveningStats(fight);
+        return $"{fight.OpeningStamina(stats):0}/{stats.Stamina}";
+    }
+
+    private static string EveningClosingLine(EveningFightRecord? fight)
+    {
+        if (fight == null) return "葛行舟：「今晚先走走，也好。」";
+        var line = fight switch
+        {
+            { Fight.Opponent: EveningOpponent.Quick, CounterHit: true } => "刚才那记还拳挺准。下回我收拳得快点。",
+            { Fight.Opponent: EveningOpponent.Guard, ChargedHit: true } => "那下蓄力够实。下回我得早点挪脚。",
+            { Result: CombatResult.Won } => "这场你打得好。下回再来。",
+            { Result: CombatResult.Lost } => "歇歇吧。下回咱们再练。",
+            _ => "行，今天先到这儿。"
+        };
+        return $"{OpponentName(fight.Fight.Opponent)}：「{line}」";
+    }
 }

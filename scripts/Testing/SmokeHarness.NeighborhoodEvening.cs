@@ -46,10 +46,23 @@ public partial class SmokeHarness
             await Frames(3);
         }
 
+        var choiceTitle = main.Choices.GetNode<Label>("Panel/Content/Title");
+        var notice = main.GetNode<Label>("Notice");
+        void RequireVisibleText(Label label, string expected)
+        {
+            Require(label.Text.Contains(expected, StringComparison.Ordinal) &&
+                label.GetVisibleLineCount() == label.GetLineCount(), $"Missing or clipped text: {expected}");
+        }
+
+        void Hold(Key key, bool pressed) =>
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = pressed });
+
         await WalkTo(550, 520);
         await Select("开始街区的一晚");
         var task = main.GetNode<Label>("HUD/TaskCard/TaskText");
         Require(task.Text.Contains("6/6"), "Evening did not start with six time slots");
+        RequireVisibleText(task, "街口约战与借用 · 报刊亭观察 · 汤店休息");
+        RequireVisibleText(notice, "若打两场，可用 2 格做准备");
         await Capture("evening-start");
         KeyPress(Key.F5);
         KeyPress(Key.F9);
@@ -58,11 +71,13 @@ public partial class SmokeHarness
 
         await WalkTo(430, 455);
         await Select("观察守势手");
+        RequireVisibleText(choiceTitle, "一次临场提示");
         await Select("确认");
         Require(task.Text.Contains("5/6"), "Observation cost must be paid once");
         await WalkTo(550, 520);
         await Select("借用武器");
         await Select("练习短棍");
+        RequireVisibleText(choiceTitle, "仅下一场");
         await Select("确认");
         Require(task.Text.Contains("4/6"), "Borrowing must spend one slot");
         await WalkTo(550, 520);
@@ -74,7 +89,8 @@ public partial class SmokeHarness
         await WalkTo(550, 520);
         await Select("约战");
         await Select("守势手");
-        Require(!main.GetNode<Label>("Notice").Visible, "An evening notice must not cover the active choice");
+        Require(!notice.Visible, "An evening notice must not cover the active choice");
+        RequireVisibleText(choiceTitle, "约战后剩余 2 格");
         await Capture("evening-fight-preview");
         await Select("开始约战");
         var guard = main.GetNodeOrNull<CombatDemo>("EveningDuel");
@@ -90,6 +106,7 @@ public partial class SmokeHarness
         KeyPress(Key.Escape);
         await Frames(3);
         Require(task.Text.Contains("2/6") && task.Text.Contains("疲劳 30"), "First attempt must charge time and fatigue once");
+        RequireVisibleText(notice, "下场开局耐力 70/100");
 
         await WalkTo(430, 455);
         await Select("观察快拳手");
@@ -106,11 +123,27 @@ public partial class SmokeHarness
         var quick = main.GetNodeOrNull<CombatDemo>("EveningDuel");
         Require(quick?.Match is { Wave.Id: "a1", Player.Stats.Weapon.Id: "wraps" } && quick.Match.Player.Stamina < 75,
             "Second match must open near 70 stamina with the default weapon");
+        var quickBout = quick!.Match!;
+        var quickTarget = quickBout.Enemies.Single();
+        var quickHint = quick.GetNode<Label>("Hud/Wave");
+        Hold(Key.D, true);
+        for (int i = 0; i < 22 && quickTarget.X - quickBout.Player.X > 31; i++) await Frames();
+        Hold(Key.D, false);
+        Hold(Key.L, true);
+        await WaitUntil(() => quickHint.Text.Contains("松开 L"), "evening counter cue");
+        Hold(Key.L, false);
+        await Frames(2);
+        var beforeCounter = quickTarget.Health;
+        KeyPress(Key.J);
+        await Frames(18);
+        Require(quickTarget.Health < beforeCounter, "The evening counter punch must hit");
         KeyPress(Key.Escape);
         await Frames(3);
         var end = main.Dialogue.GetNode<Label>("Panel/Content/Body/Text");
         Require(main.Dialogue.IsOpen && end.Text.Contains("提前收手") && end.Text.Contains("守势手") && end.Text.Contains("快拳手"),
             "Both results must be present when time runs out");
+        Require(end.Text.StartsWith("快拳手：「刚才那记还拳", StringComparison.Ordinal),
+            "A valid closing counter must lead the summary even after choosing to stop");
         await Capture("evening-summary");
         await Finish(main);
         Require(main.World.Player.Position == new Vector2(550, 520), "Summary must return the player to the original street position");
@@ -133,6 +166,12 @@ public partial class SmokeHarness
         await WalkTo(1500, 520);
         await WaitUntil(() => main.World.SceneId == "soup_shop" && session.Flow == FlowState.Field, "evening soup entry");
         await WalkTo(400, 430);
+        RequireVisibleText(choiceTitle, "70/100 → 90/100");
+        await Capture("evening-rest-preview");
+        KeyPress(Key.Escape);
+        await Frames(3);
+        Require(task.Text.Contains("3/6") && task.Text.Contains("疲劳 30"), "Canceling the rest preview changed time or fatigue");
+        await WalkTo(400, 430);
         await Select("确认");
         Require(task.Text.Contains("2/6") && task.Text.Contains("疲劳 10"), "Soup rest must spend one slot and recover 20 fatigue");
         Require(session.Snapshot.SceneId == "convenience_street" && session.Snapshot.PlayerPosition == new Position2(550, 520),
@@ -148,10 +187,22 @@ public partial class SmokeHarness
         Require(rested?.Match is { Wave.Id: "b1" } && rested.Match.Player.Stamina is >= 90 and < 93,
             "Rest after quick first must open the guard bout near 90 with the default weapon");
         var restedMatch = rested!.Match!;
+        var restedTarget = restedMatch.Enemies.Single();
+        restedTarget.X = restedMatch.Player.X + 28;
+        restedTarget.Y = restedMatch.Player.Y;
+        restedTarget.Cooldown = 900;
+        var beforeCharge = restedTarget.Health;
+        Hold(Key.U, true);
+        await Frames(32);
+        Hold(Key.U, false);
+        await WaitUntil(() => restedTarget.Health < beforeCharge, "charged hit on guard in the evening");
         restedMatch.Player.ReceiveHit(restedMatch.Enemies[0], rested.Catalog.Move("light1") with { Power = 100 });
         await WaitUntil(() => main.Dialogue.IsOpen, "evening loss settlement");
         Require(end.Text.Contains("汤店休息") && end.Text.Contains("开局耐力 90") && end.Text.Contains("胜利") && end.Text.Contains("落败"),
             "Rest benefits and both resolved results must be visible in the summary");
+        Require(end.Text.StartsWith("守势手：「那下蓄力", StringComparison.Ordinal),
+            "A genuine charged hit must lead the summary without replacing the loss result");
+        await Capture("evening-charged-summary");
         KeyPress(Key.Escape);
         await Frames(3);
         Require(!main.IsNeighborhoodEvening, "Esc must also close the evening summary");
@@ -162,8 +213,38 @@ public partial class SmokeHarness
         await Frames(3);
         await Select("结束当晚");
         await Select("结束并结算");
-        Require(end.Text.Contains("快拳手 · 未约战") && end.Text.Contains("守势手 · 未约战"),
+        Require(end.Text.StartsWith("葛行舟：", StringComparison.Ordinal) &&
+            end.Text.Contains("快拳手 · 未约战") && end.Text.Contains("守势手 · 未约战"),
             "An early summary must identify both unplayed matchups");
+        await Finish(main);
+        await WalkTo(550, 520);
+        await Select("开始街区的一晚");
+        await WalkTo(550, 520);
+        await Select("约战");
+        await Select("快拳手");
+        await Select("开始约战");
+        KeyPress(Key.Escape);
+        await Frames(3);
+        await WalkTo(430, 455);
+        await Select("观察守势手");
+        await Select("确认");
+        await WalkTo(550, 520);
+        await Select("借用武器");
+        await Select("轻拳套");
+        await Select("确认");
+        Require(task.Text.Contains("2/6") && task.Text.Contains("疲劳 30"), "The last rest fixture must leave two slots and one bout");
+        await WalkTo(1500, 520);
+        await WaitUntil(() => main.World.SceneId == "soup_shop" && session.Flow == FlowState.Field, "last-slot rest soup entry");
+        await WalkTo(400, 430);
+        Require(choiceTitle.Text.Contains("花掉这格时间后，今晚将无法再约战", StringComparison.Ordinal) &&
+            choiceTitle.Text.Contains("歇一会儿 · 疲劳 30 → 10", StringComparison.Ordinal) &&
+            !choiceTitle.Text.Contains("下场开局耐力", StringComparison.Ordinal),
+            "Resting with two slots must explain that it removes the last bout without promising a stamina benefit");
+        await Capture("evening-rest-no-next-bout");
+        await Select("确认");
+        Require(main.Dialogue.IsOpen && end.Text.Contains("用时 5/6") && end.Text.Contains("借用轻拳套") &&
+            end.Text.Contains("快拳手 · 提前收手") && end.Text.Contains("守势手 · 未约战"),
+            "The last-slot rest must settle and report its spent time and unused bout");
         await Finish(main);
         Require(before.All(entry => entry.Value.SequenceEqual(System.IO.File.ReadAllBytes(entry.Key))), "Evening changed an existing story save");
         Require(session.Snapshot.Stage == SliceStage.SliceComplete, "Evening changed the main story stage");
