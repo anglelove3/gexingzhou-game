@@ -77,7 +77,11 @@ public partial class BootMenu : Control
     public override void _Input(InputEvent ev)
     {
         if(ev is not InputEventKey{Pressed:true,Echo:false} key)return;
-        var settings=GetNode<SettingsController>("Settings");var choices=GetNode<ChoiceController>("Choices");
+        // A scene change can leave one final input event queued for the old menu
+        // after its child controls have been detached. Ignore that event instead
+        // of dereferencing a child that is no longer valid.
+        var settings=GetNodeOrNull<SettingsController>("Settings");var choices=GetNodeOrNull<ChoiceController>("Choices");
+        if(settings is null||choices is null||!GodotObject.IsInstanceValid(settings)||!GodotObject.IsInstanceValid(choices))return;
         if(settings.IsOpen&&key.PhysicalKeycode==Key.Escape){settings.Close();GetViewport().SetInputAsHandled();}
         else if(choices.IsOpen&&key.PhysicalKeycode is Key.Escape or Key.E){choices.HandleKey(key.PhysicalKeycode);GetViewport().SetInputAsHandled();}
     }
