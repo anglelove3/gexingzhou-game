@@ -63,7 +63,7 @@ public partial class PhoneController : Control
     public override void _UnhandledKeyInput(InputEvent ev)
     {
         if(!IsOpen||ev is not InputEventKey{Pressed:true} key)return;
-        var code=key.PhysicalKeycode;
+        var code=key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode;
         var page=Math.Max(32,(int)messageScroll.Size.Y-16);
         if(code==Key.Pagedown)messageScroll.ScrollVertical+=page;
         else if(code==Key.Pageup)messageScroll.ScrollVertical-=page;

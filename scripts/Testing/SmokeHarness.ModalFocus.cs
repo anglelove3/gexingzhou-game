@@ -6,6 +6,13 @@ public partial class SmokeHarness
     private async Task ModalFocusChecks()
     {
         var failures=new List<string>();
+        static void LogicalKeyPress(Key code)
+        {
+            using var down = new InputEventKey { Keycode = code, Pressed = true };
+            using var up = new InputEventKey { Keycode = code, Pressed = false };
+            Input.ParseInputEvent(down);
+            Input.ParseInputEvent(up);
+        }
         void Tab(bool reverse)
         {
             foreach(var pressed in new[]{true,false})Input.ParseInputEvent(new InputEventKey{PhysicalKeycode=Key.Tab,Keycode=Key.Tab,ShiftPressed=reverse,Pressed=pressed});
@@ -71,7 +78,20 @@ public partial class SmokeHarness
         endButtons[0].GrabFocus();KeyPress(Key.Enter);await Frames(2);Require(!ending.SliceEnd.IsOpen&&session.Flow==FlowState.Field,"Ending Continue key changed");ending.Free();await Frames(3);
         var boot=GD.Load<PackedScene>("res://scenes/Boot.tscn").Instantiate<BootMenu>();AddChild(boot);await Frames(3);
         var bootSettings=boot.GetNode<SettingsController>("Settings");bootSettings.Open();await Frames(2);KeyPress(Key.Escape);await Frames(2);
-        if(bootSettings.IsOpen)failures.Add("BootSettings Escape did not close settings");bootSettings.Close();boot.Free();await Frames(3);
+        if(bootSettings.IsOpen)failures.Add("BootSettings Escape did not close settings");
+        bootSettings.Close();
+        var bootChoices=boot.GetNode<ChoiceController>("Choices");
+        bootChoices.Open("测试主菜单选项",new (string,Action)[]{("切场",()=>RemoveChild(boot))});
+        await Frames(2);
+        LogicalKeyPress(Key.E);await Frames(2);
+        if(boot.IsInsideTree()||bootChoices.IsOpen)failures.Add("BootChoices logical E did not complete the scene change callback");
+        bootChoices.Close();boot.Free();await Frames(3);
+        var logicalMain=await NewPolishMain();
+        LogicalKeyPress(Key.J);await Frames(2);
+        if(!logicalMain.Journal.IsOpen)failures.Add("Main logical J did not open journal");
+        LogicalKeyPress(Key.J);await Frames(2);
+        if(logicalMain.Journal.IsOpen)failures.Add("Main logical J did not close journal");
+        logicalMain.Free();await Frames(3);
         if(failures.Count>0){foreach(var failure in failures.Distinct())GD.Print("MODAL_FOCUS_FAIL "+failure);throw new Exception("Modal keyboard focus escaped: "+failures.Count);}
         GD.Print("MODAL_FOCUS_PASS Choices Phone Pause Settings Ending Tab ShiftTab Arrows NativeSlider Enter Esc");
     }

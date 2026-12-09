@@ -82,8 +82,17 @@ public partial class BootMenu : Control
         // of dereferencing a child that is no longer valid.
         var settings=GetNodeOrNull<SettingsController>("Settings");var choices=GetNodeOrNull<ChoiceController>("Choices");
         if(settings is null||choices is null||!GodotObject.IsInstanceValid(settings)||!GodotObject.IsInstanceValid(choices))return;
-        if(settings.IsOpen&&key.PhysicalKeycode==Key.Escape){settings.Close();GetViewport().SetInputAsHandled();}
-        else if(choices.IsOpen&&key.PhysicalKeycode is Key.Escape or Key.E){choices.HandleKey(key.PhysicalKeycode);GetViewport().SetInputAsHandled();}
+        var code=key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode;
+        if(settings.IsOpen&&code==Key.Escape)
+        {
+            GetViewport().SetInputAsHandled();
+            settings.Close();
+        }
+        else if(choices.IsOpen&&code is Key.Escape or Key.E)
+        {
+            GetViewport().SetInputAsHandled();
+            choices.HandleKey(code);
+        }
     }
     public override void _Process(double delta)
     {

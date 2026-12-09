@@ -422,7 +422,7 @@ public partial class MainView : Control
     {
         if (storySpar != null) return;
         if(ev is not InputEventKey{Pressed:true,Echo:false} key)return;
-        var code=key.PhysicalKeycode;var s=GetNode<GameSession>("/root/GameSession");
+        var code=key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode;var s=GetNode<GameSession>("/root/GameSession");
         if(s.Flow==FlowState.Transition){GetViewport().SetInputAsHandled();return;}
         if(IsNeighborhoodEvening){if(HandleEveningKey(code))GetViewport().SetInputAsHandled();return;}
         if(Journal.IsOpen){if(Journal.HandleKey(code))GetViewport().SetInputAsHandled();return;}

@@ -43,13 +43,13 @@ public partial class InteractionController : Node
     private bool Available(Interactable target) => target.IsInsideTree()&&target.IsActive&&target.IsVisibleInTree()&&Caption(target)!=null;
     public override void _UnhandledInput(InputEvent ev)
     {
-        if(ev is InputEventKey{Pressed:true,Echo:false} key&&key.PhysicalKeycode==Key.E&&selected!=null)
-        {
-            var session=GetNode<GameSession>("/root/GameSession");var world=(WorldView)GetParent();
-            var target=world.GetTargets().FirstOrDefault(t=>t.Id==selected&&Available(t));
-            if(target!=null&&session.Flow==FlowState.Field&&Reachable(world,target)&&
-                (world.Mode==WorldMode.Depth2D?depthPolicy.TryActivate(selected,elapsed):policy.TryActivate(selected,elapsed)))
-            {target.TryInteract(session);GetViewport().SetInputAsHandled();}
-        }
+        if(ev is not InputEventKey{Pressed:true,Echo:false} key||selected==null)return;
+        var code=key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode;
+        if(code!=Key.E)return;
+        var session=GetNode<GameSession>("/root/GameSession");var world=(WorldView)GetParent();
+        var target=world.GetTargets().FirstOrDefault(t=>t.Id==selected&&Available(t));
+        if(target!=null&&session.Flow==FlowState.Field&&Reachable(world,target)&&
+            (world.Mode==WorldMode.Depth2D?depthPolicy.TryActivate(selected,elapsed):policy.TryActivate(selected,elapsed)))
+        {target.TryInteract(session);GetViewport().SetInputAsHandled();}
     }
 }
