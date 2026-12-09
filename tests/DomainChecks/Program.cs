@@ -1,6 +1,7 @@
 using GeXingzhou.DomainChecks;
 if (args.Contains("--balance")) return CombatBalance.Run(args);
 if (args.Contains("--stick-break")) return StickBreakDiagnostic.Run(args);
+if (args.Contains("--b1-reach")) return StickBreakDiagnostic.RunReach(args);
 if (args.Contains("--evening-balance")) return NeighborhoodEveningBalance.Run();
 var tests = new List<(string Group, string Name, Action Run)>();
 ContentChecks.Register(tests);
