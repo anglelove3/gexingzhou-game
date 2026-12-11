@@ -11,6 +11,7 @@
       "usage": "fifth-wave Q pivot, contact and recovery",
       "source": "built-in image_gen with the existing player footwork atlas as identity reference",
       "generated_on": "2026-11-25",
+      "license_status": "AI_generated_for_project; commercial_release_review_required",
       "provenance": "licenses/AI_ART_AREA_SKILLS_20261125.md"
     },
     {
@@ -21,6 +22,7 @@
       "usage": "fifth-wave ground stomp and opening palms key poses",
       "source": "built-in image_gen with the existing player footwork atlas as identity reference",
       "generated_on": "2026-11-25",
+      "license_status": "AI_generated_for_project; commercial_release_review_required",
       "provenance": "licenses/AI_ART_AREA_SKILLS_20261125.md"
     },
     {
@@ -31,6 +33,7 @@
       "usage": "first bout punch, hook, kick and sweep key poses",
       "source": "built-in image_gen using the existing player atlas as identity reference",
       "generated_on": "2026-11-18",
+      "license_status": "AI_generated_for_project; commercial_release_review_required",
       "provenance": "licenses/AI_ART_FOOTWORK_20261118.md"
     },
     {
@@ -44,6 +47,7 @@
       "usage": "nine equipment inventory portraits",
       "source": "built-in image_gen",
       "generated_on": "2026-11-13",
+      "license_status": "AI_generated_for_project; commercial_release_review_required",
       "provenance": "licenses/AI_ART_COMBAT_20261113.md"
     },
     {
@@ -57,6 +61,7 @@
       "usage": "12 opponent poses, reused with archetype tint and size",
       "source": "built-in image_gen",
       "generated_on": "2026-11-13",
+      "license_status": "AI_generated_for_project; commercial_release_review_required",
       "provenance": "licenses/AI_ART_COMBAT_20261113.md"
     },
     {
@@ -70,6 +75,7 @@
       "usage": "12 combat poses, foot-anchored phase presentation",
       "source": "built-in image_gen",
       "generated_on": "2026-11-13",
+      "license_status": "AI_generated_for_project; commercial_release_review_required",
       "provenance": "licenses/AI_ART_COMBAT_20261113.md"
     },
     {
@@ -83,6 +89,7 @@
       "usage": "autumn practice courtyard, depth movement arena",
       "source": "built-in image_gen",
       "generated_on": "2026-11-13",
+      "license_status": "AI_generated_for_project; commercial_release_review_required",
       "provenance": "licenses/AI_ART_COMBAT_20261113.md"
     },
     {
@@ -256,6 +263,7 @@
       "source": "installed_system_fonts",
       "usage": "runtime_font_lookup_only",
       "license": "not_redistributed",
+      "license_status": "not_redistributed; runtime_system_font_lookup_only",
       "note": "没有复制或打包系统字体文件"
     },
     {
