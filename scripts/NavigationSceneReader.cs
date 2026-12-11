@@ -50,7 +50,7 @@ public static class NavigationSceneReader
                     throw new InvalidOperationException("长椅锚点与导航锚点不一致："+binding.Item2);
         }
         var profile=new NavigationProfile(world.SceneId,world.Mode,world.Width,world.ViewBounds.Size.Y,radius,ground,obstacles,anchors);
-        try{_ = new NavigationCatalog(new Dictionary<string,NavigationProfile>{{world.SceneId,profile}});}
+        try{_ = new NavigationCatalog(new Dictionary<string,NavigationProfile>{{world.SceneId,profile}},SceneRegistry.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/scenes.json")));}
         catch(ArgumentException ex){throw new InvalidOperationException("静态导航无效："+ex.Message,ex);}
         return profile;
     }
@@ -72,5 +72,7 @@ public static class NavigationSceneReader
     public static string Export(IEnumerable<NavigationProfile> profiles)=>"{\"schema_version\":1,\"profiles\":["+
         string.Join(",",profiles.OrderBy(p=>p.SceneId,StringComparer.Ordinal).Select(Canonical))+"]}";
     public static bool Matches(NavigationProfile a,NavigationProfile b)=>Canonical(a)==Canonical(b);
-    public static NavigationCatalog LoadCatalog()=>NavigationCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/navigation.json"));
+    public static NavigationCatalog LoadCatalog()=>NavigationCatalog.Parse(
+        Godot.FileAccess.GetFileAsString("res://content/vs01/navigation.json"),
+        SceneRegistry.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/scenes.json")));
 }

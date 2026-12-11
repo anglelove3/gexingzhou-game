@@ -17,7 +17,8 @@ public partial class SmokeHarness
         using var saved=GD.Load<PackedScene>("res://scenes/world/SoupShop.tscn").Instantiate<WorldView>();
         Require(saved.Mode==WorldMode.Depth2D,"Soup must use Depth2D");
         var authored=NavigationSceneReader.Read(saved);
-        var exported=NavigationCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/navigation.json"));
+        var exported=NavigationCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/navigation.json"),
+            SceneRegistry.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/scenes.json")));
         Require(NavigationSceneReader.Matches(authored,exported.Profiles["soup_shop"]),"Offline navigation differs from saved nodes");
         foreach(var path in new[]{"DepthLayers/Actors/Player","DepthLayers/Actors/Cannon","DepthLayers/Props/Table","DepthLayers/Props/Chairs/LeftChair","DepthLayers/Props/Counter","DepthLayers/Props/Pot","Foreground/TableEdge","Navigation/GroundBoundary/CollisionPolygon2D"})
             Require(saved.GetNodeOrNull(path)!=null,"Depth layer missing "+path);
