@@ -79,5 +79,50 @@ public static class NavigationChecks
                 NavigationFixtures.SoupJson.Replace("{\"x\":936,\"y\":360},{\"x\":936,\"y\":520}","{\"x\":936,\"y\":520},{\"x\":936,\"y\":360}")})
                 Check.Throws<ArgumentException>(()=>NavigationCatalog.Parse(json));
         }));
+        tests.Add(("Navigation","ProjectCatalogMatchesRegistry",()=>{
+            var registry=SceneRegistry.Parse(File.ReadAllText("content/vs01/scenes.json"));
+            var catalog=NavigationCatalog.Parse(File.ReadAllText("content/vs01/navigation.json"),registry);
+            Check.Equal(3,catalog.Profiles.Count);
+        }));
+        // Break: a hard-coded 1..3 profile cap would reject the fourth scene.
+        tests.Add(("Navigation","RegisteredCatalogAcceptsFourProfiles",()=>{
+            var catalog=new NavigationCatalog(new Dictionary<string,NavigationProfile>{
+                ["soup_shop"]=NavigationFixtures.Soup(),
+                ["community_gate"]=NavigationFixtures.Community(),
+                ["convenience_street"]=NavigationFixtures.Street(),
+                ["home_phone"]=NavigationFixtures.HomePhone()},NavigationFixtures.FourScenes());
+            Check.Equal(4,catalog.Profiles.Count);
+        }));
+        tests.Add(("Navigation","RegisteredCatalogRejectsUnregisteredScene",()=>{
+            var registry=SceneRegistry.Parse("""[{"scene_id":"soup_shop","width":960,"stage":"soup_meet","required_anchors":["entry","exit","stand","memory_return","safe","seat"]}]""");
+            Check.Throws<ArgumentException>(()=>new NavigationCatalog(new Dictionary<string,NavigationProfile>{["community_gate"]=NavigationFixtures.Community()},registry));
+        }));
+        tests.Add(("Navigation","RegisteredCatalogRejectsWidthMismatch",()=>{
+            var registry=SceneRegistry.Parse("""[{"scene_id":"soup_shop","width":1280,"stage":"soup_meet","required_anchors":["entry","exit","stand","memory_return","safe","seat"]}]""");
+            Check.Throws<ArgumentException>(()=>new NavigationCatalog(new Dictionary<string,NavigationProfile>{["soup_shop"]=NavigationFixtures.Soup()},registry));
+        }));
+        tests.Add(("Navigation","RegisteredCatalogRejectsMissingRequiredAnchor",()=>{
+            var registry=SceneRegistry.Parse("""[{"scene_id":"convenience_street","width":1600,"stage":"candy_hey_pending","required_anchors":["entry","exit","safe","seat"]}]""");
+            Check.Throws<ArgumentException>(()=>new NavigationCatalog(new Dictionary<string,NavigationProfile>{["convenience_street"]=NavigationFixtures.Street()},registry));
+        }));
+        tests.Add(("Navigation","RegisteredCatalogRejectsSceneWithoutRequiredAnchors",()=>{
+            var registry=SceneRegistry.Parse("""[{"scene_id":"convenience_street","width":1600,"stage":"candy_hey_pending"}]""");
+            Check.Throws<ArgumentException>(()=>new NavigationCatalog(new Dictionary<string,NavigationProfile>{["convenience_street"]=NavigationFixtures.Street()},registry));
+        }));
+        tests.Add(("Navigation","RegisteredCatalogRejectsEmptyProfiles",()=>{
+            Check.Throws<ArgumentException>(()=>new NavigationCatalog(new Dictionary<string,NavigationProfile>(),NavigationFixtures.FourScenes()));
+        }));
+        tests.Add(("Navigation","RegisteredCatalogAllowsExtraAnchors",()=>{
+            var registry=SceneRegistry.Parse("""[{"scene_id":"community_gate","width":1600,"stage":"free_arrival","required_anchors":["entry","exit","safe"]}]""");
+            var catalog=new NavigationCatalog(new Dictionary<string,NavigationProfile>{["community_gate"]=NavigationFixtures.Community()},registry);
+            Check.Equal(5,catalog.Profiles["community_gate"].Anchors.Count);
+        }));
+        tests.Add(("Navigation","LegacyCatalogStillCapsAtThree",()=>{
+            Check.Throws<ArgumentException>(()=>new NavigationCatalog(new Dictionary<string,NavigationProfile>{
+                ["soup_shop"]=NavigationFixtures.Soup(),
+                ["community_gate"]=NavigationFixtures.Community(),
+                ["convenience_street"]=NavigationFixtures.Street(),
+                ["home_phone"]=NavigationFixtures.HomePhone()}));
+        }));
     }
 }
