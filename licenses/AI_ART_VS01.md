@@ -87,3 +87,51 @@ Primary request: six finished game objects with distinct useful silhouettes for 
 
 新增旧手机和对白图框来自内置 image_gen，未使用私人照片、品牌Logo或外部素材。PNG及九宫格裁切保存于本项目 assets/art/vs01-v2 和 assets/ui/vs01-v2。完整提示、来源及SHA256见 docs/project/2026-10-04_场景润色资源记录.json。工具未披露具体模型版本；不把模型版本或独占版权作为保证。商用发行前仍需审核内容、标识和平台要求，系统字体不再分发。
 
+
+## 男主概念图来源链
+
+本节回应上文第 5 行「现有男主概念图的历史逐图来源记录尚不完整」这一缺口。
+
+### 根资产
+
+`player`（`assets/art/vs01-v1/player-v1.png`，2026-10-04）是本项目的男主图集。本文件 `### player-v1.png` 一节记录其生成文件为 `exec-3d0e34f5-89db-4d36-b078-da8835f7cb4f.png`，工具为内置 image_gen。该生成文件本身的输入来源没有记录，这正是本节要登记的缺口。
+
+### 传导关系
+
+按 provenance 文件的明文记录，下列资产以根资产或其下游资产作为身份/风格参考：
+
+| 层级 | 资产 id | 参考对象 | 记录位置 |
+| --- | --- | --- | --- |
+| 1 | combat-player-poses | player-v1.png | licenses/AI_ART_COMBAT_20261113.md:9 |
+| 1 | player-depth-v4 | player-v1.png | licenses/AI_ART_VS01_V4.md:48 |
+| 1 | player-rest | player-v1.png | docs/project/2026-10-04_角色资源记录.json 的 references 字段 |
+| 2 | combat-player-footwork-v1 | player-poses.png | licenses/AI_ART_FOOTWORK_20261118.md:3 |
+| 2 | player-soup-v4 | player-depth.png | licenses/AI_ART_VS01_V4.md:67 |
+| 2 | player-soup-phone-v4 | player-depth.png | licenses/AI_ART_VS01_V4.md:67 |
+| 2 | player-soup | player-rest.png | licenses/AI_ART_SOUP_V3.md:3 |
+| 3 | combat-player-area-skills-v1 | 仓库内角色动作图集，指向 FOOTWORK 记录 | licenses/AI_ART_AREA_SKILLS_20261125.md:3 |
+| 3 | combat-player-round-sweep-v1 | 仓库内角色动作图集，指向 FOOTWORK 记录 | licenses/AI_ART_AREA_SKILLS_20261125.md:3 |
+| 未指明 | player-walk-source | 「既有本项目AI角色图」，未写文件名 | licenses/AI_ART_POLISH_20261011.md:3 |
+| 派生 | player-walk-polish | 由 player-walk-source.png 编译，未补画新人物 | licenses/AI_ART_POLISH_20261011.md:7 |
+
+男主概念图的权利来源因此向下传导到上表全部资产，最深三层。
+
+### manifest 的 source 字段不可靠
+
+`assets/manifest.json` 的 `source` 只有 `combat-player-footwork-v1`、`combat-player-area-skills-v1`、`combat-player-round-sweep-v1` 三条写明身份参考；上表其余条目只写 `built-in image_gen`。判断传导关系必须读 provenance 文件，不能只读 manifest。
+
+### 参考图原始出处
+
+参考图原始出处：未能确认。
+
+仓库现有记录能确认的范围：本文件第 5 行写明本轮「仅引用已有虚构男主造型图和本轮生成的虚构图」，未上传女主真人照片、家庭资料或故事 DOCX，三处场景为原创生成构图、不从参考游戏提取素材；第 3 行写明工具没有返回具体模型名称或版本。
+
+仓库现有记录不能确认的：「已有虚构男主造型图」本身的历史逐图来源。本文件第 5 行自己写明这一项「尚不完整」。本文件不代为推定。
+
+### 现状结论
+
+- 已登记：39 条 used_assets 的文件、sha256、usage、source 与 provenance 均可在仓库内解析。
+- 已登记：39 条 used_assets 全部声明 license_status；37 条为 `AI_generated_for_project; commercial_release_review_required`，1 条为 `SIL Open Font License 1.1`，1 条 `system_cjk_font` 为 `not_redistributed; runtime_system_font_lookup_only`。
+- 未解决：根资产 `player-v1.png` 生成文件的原始出处。上一栏为「未能确认」，商业发行前必须由权利人补齐。
+- 未解决：AI 生成资产不因生成这一事实自动获得独占版权；商业发行前需另做完整权利审核。
+- 待改进：manifest 的 `source` 未披露多数资产的身份参考，见上文「manifest 的 source 字段不可靠」。
