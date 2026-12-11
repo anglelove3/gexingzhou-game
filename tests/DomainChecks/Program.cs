@@ -9,6 +9,7 @@ AssetManifestChecks.Register(tests);
 DialogueMetadataChecks.Register(tests);
 MovementChecks.Register(tests);
 NavigationChecks.Register(tests);
+SceneRegistryChecks.Register(tests);
 DiscoveryChecks.Register(tests);
 JournalChecks.Register(tests);
 RestChecks.Register(tests);

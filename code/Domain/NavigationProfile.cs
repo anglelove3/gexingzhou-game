@@ -2,7 +2,10 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 namespace GeXingzhou.Domain;
 public enum WorldMode { Horizontal, Depth2D }
-public sealed record NavigationProfile(string SceneId,WorldMode Mode,float Width,float Height,float FootRadius,Position2[] Ground,Position2[][] Obstacles,IReadOnlyDictionary<string,Position2> Anchors);
+public sealed record NavigationProfile(string SceneId,WorldMode Mode,float Width,float Height,float FootRadius,Position2[] Ground,Position2[][] Obstacles,IReadOnlyDictionary<string,Position2> Anchors)
+{
+    public static readonly string[] AnchorNames={"entry","exit","stand","memory_return","safe","seat"};
+}
 public sealed class NavigationCatalog
 {
     public IReadOnlyDictionary<string,NavigationProfile> Profiles {get;}
