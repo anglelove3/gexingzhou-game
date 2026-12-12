@@ -11,9 +11,9 @@
 
 ## 🎮 下载试玩
 
-「街区的一晚」试玩于 **2026-12-10 13:14:06（北京时间，UTC+8）**发布。完成故事首段后，选「继续走走」并回便利店街，靠近快拳手按 E 进入。全晚 6 格时间，两场约战各花 2 格。约战前可看开局耐力和战后余量，休息前可预览疲劳变化，散场对白会回应你最后一场的实际打法。
+「街区的一晚」试玩于 **2026-12-12（北京时间，UTC+8）**发布。完成故事首段后，选「继续走走」并回便利店街，靠近快拳手按 E 进入。全晚 6 格时间，两场约战各花 2 格。约战前可看开局耐力和战后余量，休息前可预览疲劳变化，散场对白会回应你最后一场的实际打法。
 
-- **[下载最新版 Windows x64 试玩 ZIP（约 156 MiB）](https://github.com/anglelove3/gexingzhou-game/releases/download/vs01-guard-hint-20261210/gexingzhou-demo-vs01-guard-hint-20261210-win64.zip)** · [发行说明与 SHA-256](https://github.com/anglelove3/gexingzhou-game/releases/tag/vs01-guard-hint-20261210)
+- **[下载最新版 Windows x64 试玩 ZIP（约 157 MiB）](https://github.com/anglelove3/gexingzhou-game/releases/download/vs01-portfolio-20261212/gexingzhou-demo-vs01-portfolio-20261212-win64.zip)** · [发行说明与 SHA-256](https://github.com/anglelove3/gexingzhou-game/releases/tag/vs01-portfolio-20261212)
 - 完整解压后，双击 `gexingzhou-demo.exe`。无需克隆源码、安装 Godot 或 .NET SDK；EXE、PCK 和 `data_GeXingzhou_windows_x86_64` 文件夹须保持一起，不要只复制 EXE，也不要在压缩软件内直接运行。
 - GitHub 仅保留最新版试玩 Release；旧试玩先备份发行元数据、ZIP及解压目录，再撤下公开入口，保留源码和Git标签。
 - “回到故乡”包括小区见面 → 街区递喜糖 → 汤店行动对白 → 硬币回忆 → 明天的伴郎约定。“战斗试玩 · 街头练习”提供5级、9件装备与三段六波挑战。
