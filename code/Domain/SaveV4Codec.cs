@@ -41,7 +41,7 @@ public sealed class SaveV4Codec : ISaveCodec
         return new(LoadStatus.Loaded,snapshot,moved?"家具占位已调整，角色回到同场景安全位置。":"已读取存档。");
     }
 
-    private static bool HasDuplicateFields(JsonElement element)
+    internal static bool HasDuplicateFields(JsonElement element)
     {
         if(element.ValueKind==JsonValueKind.Object)
         {
