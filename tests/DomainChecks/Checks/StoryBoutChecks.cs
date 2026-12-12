@@ -105,5 +105,27 @@ public static class StoryBoutChecks
             Check.Equal(match.Statistics.LightAttacks + match.Statistics.HeavyAttacks + match.Statistics.AreaCasts,
                 StoryBoutMetrics.CountAttacks(match.Statistics));
         }));
+        tests.Add(("StoryBout", "EveningNullIsAccepted", () =>
+            Check.True(EveningStatePolicy.Validate(new WorldSnapshot(), StreetFixtures.Current()) == null, "当晚为空应放行")));
+        tests.Add(("StoryBout", "EveningRejectsSceneAndStage", () =>
+        {
+            var state = new EveningRunState("convenience_street", new Position2(240, 520), 6, 0, false, null, null,
+                new[] { EveningOpponent.Quick }, Array.Empty<EveningOpponent>(), Array.Empty<EveningFightRecord>());
+            Check.True(EveningStatePolicy.Validate(new WorldSnapshot { SceneId = "soup_shop", Stage = SliceStage.SliceComplete, Evening = state }, StreetFixtures.Current()) != null, "当晚不在便利店街应被拒绝");
+            Check.True(EveningStatePolicy.Validate(new WorldSnapshot { SceneId = "convenience_street", Stage = SliceStage.CandyHeyDelivered, Evening = state }, StreetFixtures.Current()) != null, "未通关的当晚应被拒绝");
+            Check.True(EveningStatePolicy.Validate(new WorldSnapshot { SceneId = "convenience_street", Stage = SliceStage.SliceComplete, Evening = state }, StreetFixtures.Current()) == null, "合法当晚应通过");
+        }));
+        tests.Add(("StoryBout", "EveningRejectsRangesAndPool", () =>
+        {
+            WorldSnapshot With(EveningRunState state) => new() { SceneId = "convenience_street", Stage = SliceStage.SliceComplete, Evening = state };
+            var origin = new Position2(240, 520);
+            var opponents = new[] { EveningOpponent.Quick, EveningOpponent.Guard };
+            Check.True(EveningStatePolicy.Validate(With(new("convenience_street", origin, 7, 0, false, null, null, opponents, Array.Empty<EveningOpponent>(), Array.Empty<EveningFightRecord>())), StreetFixtures.Current()) != null, "时间超上限应被拒绝");
+            Check.True(EveningStatePolicy.Validate(With(new("convenience_street", origin, 6, 61, false, null, null, opponents, Array.Empty<EveningOpponent>(), Array.Empty<EveningFightRecord>())), StreetFixtures.Current()) != null, "疲劳超上限应被拒绝");
+            Check.True(EveningStatePolicy.Validate(With(new("convenience_street", new Position2(800, 400), 6, 0, false, null, null, opponents, Array.Empty<EveningOpponent>(), Array.Empty<EveningFightRecord>())), StreetFixtures.Current()) != null, "起点在障碍里应被拒绝");
+            Check.True(EveningStatePolicy.Validate(With(new("convenience_street", origin, 6, 0, false, EveningWeapon.Gloves, EveningWeapon.Stick, opponents, Array.Empty<EveningOpponent>(), Array.Empty<EveningFightRecord>())), StreetFixtures.Current()) == null, "合法借用武器应通过");
+            Check.True(EveningStatePolicy.Validate(With(new("convenience_street", origin, 6, 0, false, null, null, Array.Empty<EveningOpponent>(), Array.Empty<EveningOpponent>(), Array.Empty<EveningFightRecord>())), StreetFixtures.Current()) != null, "空对手池应被拒绝");
+            Check.True(EveningStatePolicy.Validate(With(new("convenience_street", origin, 6, 0, false, null, null, opponents, new[] { EveningOpponent.Quick }, Array.Empty<EveningFightRecord>())), StreetFixtures.Current()) == null, "合法观察记录应通过");
+        }));
     }
 }
