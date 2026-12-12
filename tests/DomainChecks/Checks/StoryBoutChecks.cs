@@ -4,6 +4,19 @@ namespace GeXingzhou.DomainChecks;
 
 public static class StoryBoutChecks
 {
+    private static StoryBout Bout(int index, string mode = "street_duel", string opponent = "quick", string wave = "a1",
+        string weapon = "wraps", CombatResult result = CombatResult.Won, double seconds = 12.5, int health = 80,
+        int attacks = 7, int hits = 5, bool counter = false, bool charged = false, bool growth = false) =>
+        new()
+        {
+            Id = "bout-" + index, Mode = mode, OpponentId = opponent, WaveId = wave, WeaponId = weapon, Result = result,
+            Seconds = seconds, Health = health, Attacks = attacks, Hits = hits, CounterHit = counter, ChargedHit = charged,
+            GrowthCredited = growth
+        };
+
+    private static WorldSnapshot Completed(params StoryBout[] bouts) =>
+        new() { Stage = SliceStage.SliceComplete, Bouts = bouts };
+
     public static void Register(List<(string Group, string Name, Action Run)> tests)
     {
         tests.Add(("StoryBout", "OldSaveBytesKeepTwentyFields", () =>
@@ -30,6 +43,67 @@ public static class StoryBoutChecks
             Check.True(!StoryOpponents.IsDuel("story_spar") && !StoryOpponents.IsDuel("street_pair"));
             Check.Equal(StoryOpponents.Quick, StoryOpponents.OpponentId(EveningOpponent.Quick));
             Check.Equal(StoryOpponents.Guard, StoryOpponents.OpponentId(EveningOpponent.Guard));
+        }));
+        tests.Add(("StoryBout", "PolicyAcceptsSequentialBouts", () =>
+        {
+            Check.True(StoryBoutPolicy.Validate(Completed(
+                Bout(1, "street_duel"),
+                Bout(2, "street_pair", StoryOpponents.Roamer, "b2"),
+                Bout(3, "evening_duel", StoryOpponents.Guard, "b1", "stick", CombatResult.Lost))) == null, "合法战绩应通过");
+            var spar = new WorldSnapshot { Stage = SliceStage.CandyHeyDelivered, Bouts = new[] { Bout(1, "story_spar") } };
+            Check.True(StoryBoutPolicy.Validate(spar) == null, "递糖后的试两招应通过");
+            var areaDouble = Completed(Bout(1, "street_pair", StoryOpponents.Roamer, "b2", attacks: 1, hits: 2));
+            Check.True(StoryBoutPolicy.Validate(areaDouble) == null, "范围技一发双中不应被拒绝");
+            Check.True(StoryBoutPolicy.Validate(new WorldSnapshot { Stage = SliceStage.SliceComplete, Bouts = Array.Empty<StoryBout>() }) == null, "空战绩应通过");
+        }));
+        tests.Add(("StoryBout", "PolicyRejectsMissingBouts", () =>
+            Check.True(StoryBoutPolicy.Validate(new WorldSnapshot { Stage = SliceStage.SliceComplete }) != null, "缺 bouts 应被拒绝")));
+        tests.Add(("StoryBout", "PolicyRejectsBrokenId", () =>
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(2))) != null, "编号不连续应被拒绝")));
+        tests.Add(("StoryBout", "PolicyRejectsUnknownMode", () =>
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(1, "practice"))) != null, "未知模式应被拒绝")));
+        tests.Add(("StoryBout", "PolicyRejectsUnknownOpponent", () =>
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(1, opponent: "boss"))) != null, "未知对手应被拒绝")));
+        tests.Add(("StoryBout", "PolicyRejectsWaveMismatch", () =>
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(1, wave: "b1"))) != null, "波次与对手不一致应被拒绝")));
+        tests.Add(("StoryBout", "PolicyRejectsUnknownWeapon", () =>
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(1, weapon: "club"))) != null, "未知武器应被拒绝")));
+        tests.Add(("StoryBout", "PolicyRejectsUndefinedResult", () =>
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(1, result: (CombatResult)7))) != null, "未定义结果应被拒绝")));
+        tests.Add(("StoryBout", "PolicyRejectsBadNumbers", () =>
+        {
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(1, seconds: double.NaN))) != null, "秒数非有限应被拒绝");
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(1, seconds: -1))) != null, "负秒数应被拒绝");
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(1, health: -1))) != null, "负生命应被拒绝");
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(1, attacks: -1))) != null, "负出手应被拒绝");
+            Check.True(StoryBoutPolicy.Validate(Completed(Bout(1, hits: -1))) != null, "负命中应被拒绝");
+        }));
+        tests.Add(("StoryBout", "PolicyRejectsStageMismatch", () =>
+        {
+            var early = new WorldSnapshot { Stage = SliceStage.CandyHeyDelivered, Bouts = new[] { Bout(1, "street_duel") } };
+            Check.True(StoryBoutPolicy.Validate(early) != null, "未通关的街边对练应被拒绝");
+            var tooEarly = new WorldSnapshot { Stage = SliceStage.CandyHeyPending, Bouts = new[] { Bout(1, "story_spar") } };
+            Check.True(StoryBoutPolicy.Validate(tooEarly) != null, "递糖前的试两招应被拒绝");
+        }));
+        tests.Add(("StoryBout", "MetricsCountsPlayerHitsEveryStep", () =>
+        {
+            var catalog = CombatChecks.Catalog();
+            var match = new CombatMatch(catalog, CombatProgress.New(catalog), "a1");
+            match.Enemies[0].X = match.Player.X + 45; match.Enemies[0].Y = match.Player.Y;
+            var metrics = new StoryBoutMetrics(match);
+            var expected = 0;
+            match.Step(new CombatInput(LightPressed: true));
+            for (var i = 0; i < 12; i++)
+            {
+                expected += match.Events.Count(e => e.SourceId == match.Player.Id && e.Damage > 0 && e.Kind is "hit" or "break" or "down");
+                metrics.ObserveStep();
+                match.Step(default);
+            }
+            Check.True(expected >= 1, "这一段应至少产生一次玩家有效命中");
+            Check.Equal(expected, metrics.Hits);
+            Check.True(!metrics.ChargedHit, "轻击不应记成蓄力命中");
+            Check.Equal(match.Statistics.LightAttacks + match.Statistics.HeavyAttacks + match.Statistics.AreaCasts,
+                StoryBoutMetrics.CountAttacks(match.Statistics));
         }));
     }
 }
