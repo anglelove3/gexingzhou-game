@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace GeXingzhou.Domain;
 public sealed record WorldSnapshot
 {
@@ -21,4 +22,8 @@ public sealed record WorldSnapshot
     public string PlaythroughId {get;init;}=Guid.NewGuid().ToString();
     public Dictionary<string,long> SceneActiveMilliseconds {get;init;}=new();
     public GameSettings Settings {get;init;}=new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<StoryBout>? Bouts {get;init;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EveningRunState? Evening {get;init;}
 }

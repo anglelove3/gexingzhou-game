@@ -36,6 +36,7 @@ CombatAreaChecks.Register(tests);
 CombatChallengeChecks.Register(tests);
 CombatBalanceChecks.Register(tests);
 NeighborhoodEveningChecks.Register(tests);
+StoryBoutChecks.Register(tests);
 string? filter = null;
 for (int i = 0; i < args.Length; i++) if (args[i] == "--filter" && i+1 < args.Length) filter = args[++i];
 var selected = tests.Where(t => filter is null || t.Group.Equals(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
