@@ -49,7 +49,7 @@ try {
         if(!(Test-Path -LiteralPath $target) -or (Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath $target).Hash){throw "EXPERIENCE_PACKAGE_MISMATCH $path"}
     }
     if(Get-ChildItem -LiteralPath $destination -File -Recurse -Force | Where-Object {$_.FullName -match 'references|test-output|environment\.local\.json|\.docx$|\.zip$'}){throw 'PRIVATE_SOURCE_BUNDLE_CONTENT'}
-    foreach($path in @('GeXingzhou.sln','tests/runtime/ExportSmoke.gd','docs/media/menu.png','docs/media/street.png','docs/media/memory.png')){
+    foreach($path in @('GeXingzhou.sln','tests/runtime/ExportSmoke.gd','docs/media/shot-01-菜单.png','docs/media/shot-03-便利店街.png','docs/media/shot-08-回忆.png')){
         if((Get-FileHash -LiteralPath (Join-Path $projectRoot $path)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $destination $path)).Hash){throw "RECRUIT_PACKAGE_MISMATCH $path"}
     }
     Write-Output 'PASS PolishDependencyWhitelist SourceBundleTeachingAndHashes RecruitSolutionAndShowcase'

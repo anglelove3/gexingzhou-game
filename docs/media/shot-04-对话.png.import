@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bwfwjg1j4jbnf"
-path="res://.godot/imported/2026-10-04_安置小区.png-ffc93894f4599247837b589d6883a8e7.ctex"
+uid="uid://24dsipkmli3y"
+path="res://.godot/imported/shot-04-对话.png-ba290ad33e444d10e7845e55cbff6b05.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/previews/2026-10-04_安置小区.png"
-dest_files=["res://.godot/imported/2026-10-04_安置小区.png-ffc93894f4599247837b589d6883a8e7.ctex"]
+source_file="res://docs/media/shot-04-对话.png"
+dest_files=["res://.godot/imported/shot-04-对话.png-ba290ad33e444d10e7845e55cbff6b05.ctex"]
 
 [params]
 

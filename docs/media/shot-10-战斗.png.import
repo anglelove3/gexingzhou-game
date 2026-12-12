@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dh8f6raqvn2at"
-path="res://.godot/imported/combat.png-7e49b2ce1187309e995734036a39c2da.ctex"
+uid="uid://ccwrh7wcj5mnx"
+path="res://.godot/imported/shot-10-战斗.png-5bd1775c0769cac52ef1447cb475ce67.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/media/combat.png"
-dest_files=["res://.godot/imported/combat.png-7e49b2ce1187309e995734036a39c2da.ctex"]
+source_file="res://docs/media/shot-10-战斗.png"
+dest_files=["res://.godot/imported/shot-10-战斗.png-5bd1775c0769cac52ef1447cb475ce67.ctex"]
 
 [params]
 

@@ -34,7 +34,7 @@ try {
     $files+=$combatBuildDocs
     $combatImpactDocs=@('docs/superpowers/specs/2026-11-18-combat-impact-design.md','docs/superpowers/plans/2026-11-18-combat-impact.md','docs/design/08_战斗打击感与取消窗口调优.md','docs/design/09_拳脚对练动作与招式设计.md')
     $files+=$combatImpactDocs
-    $showcaseImages=@('docs/media/menu.png','docs/media/street.png','docs/media/memory.png','docs/media/combat.png')
+    $showcaseImages=@('docs/media/shot-01-菜单.png','docs/media/shot-03-便利店街.png','docs/media/shot-08-回忆.png','docs/media/shot-10-战斗.png')
     $files+=$showcaseImages
     foreach($folder in @('code/Domain','tests','tools','docs/development','.vscode')) {
         foreach($item in Get-ChildItem -LiteralPath (Join-Path $script:ProjectRoot $folder) -File -Recurse -Force) {

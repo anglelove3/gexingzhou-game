@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bc87afkeu1vuv"
-path="res://.godot/imported/2026-10-04_回忆桌面.png-5f7c4e9673ee2a3fe74f78cd98355b45.ctex"
+uid="uid://cd5i105ggt3q"
+path="res://.godot/imported/shot-11-连击.png-ab55e4cfad828a1d53e19bebfe4ec555.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/previews/2026-10-04_回忆桌面.png"
-dest_files=["res://.godot/imported/2026-10-04_回忆桌面.png-5f7c4e9673ee2a3fe74f78cd98355b45.ctex"]
+source_file="res://docs/media/shot-11-连击.png"
+dest_files=["res://.godot/imported/shot-11-连击.png-ab55e4cfad828a1d53e19bebfe4ec555.ctex"]
 
 [params]
 

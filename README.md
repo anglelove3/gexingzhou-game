@@ -7,7 +7,7 @@
 
 本作关注的不是选出“正确答案”，而是**玩家怎样用行动回应一段关系**。
 
-![秋日主菜单](docs/media/menu.png)
+![秋日主菜单](docs/media/shot-01-菜单.png)
 
 ## 🎮 下载试玩
 
@@ -41,9 +41,9 @@
 
 已有成年人物比例、居民迈步、小区近景构图和沿道路区域响应E的路口，菜单采用随包思源宋体与秋日飘叶，支持减少动效。选项、手机、暂停、设置和收尾支持面板内键盘焦点循环，此前回忆恢复、声音及退出修复继续沿用。
 
-![便利店街与递喜糖后的目标](docs/media/street.png)
+![便利店街与递喜糖后的目标](docs/media/shot-03-便利店街.png)
 
-![亲手推过硬币，再决定怎样接过汤](docs/media/memory.png)
+![亲手推过硬币，再决定怎样接过汤](docs/media/shot-08-回忆.png)
 
 ### 今日记事记下的是你真的经历过的事
 
@@ -76,7 +76,25 @@
 
 打击感一轮继续以972次/5832波比较完整旧配置与新配置：自然破势从0变为4次，但自适应策略连战有3个条件转败，反击策略有2个条件转胜，完整保留差异。取消的收益另做按键与边界检查，自动矩阵不冒充真人体验。[帧数、成本与对照方法](docs/design/08_战斗打击感与取消窗口调优.md) · [打击感验收](docs/development/29_战斗打击感验收与发行.md)
 
-![街头练习中的三类对手](docs/media/combat.png)
+![街头练习中的三类对手](docs/media/shot-10-战斗.png)
+
+## 截图集
+
+12 张实机渲染画面，均为 1920×1080，按展示顺序编号，存放在 `docs/media/`。
+
+| 01 主菜单 | 02 安置小区 |
+| --- | --- |
+| <img src="docs/media/shot-01-菜单.png" width="460" alt="主菜单"> | <img src="docs/media/shot-02-安置小区.png" width="460" alt="安置小区"> |
+| 03 便利店街与递喜糖后的目标 | 04 汤店对话与三个回应选项 |
+| <img src="docs/media/shot-03-便利店街.png" width="460" alt="便利店街"> | <img src="docs/media/shot-04-对话.png" width="460" alt="汤店对话与选项"> |
+| 05 手机消息与语音通话 | 06 汤店 |
+| <img src="docs/media/shot-05-手机.png" width="460" alt="手机"> | <img src="docs/media/shot-06-汤店.png" width="460" alt="汤店"> |
+| 07 回忆桌面 | 08 推完硬币后的三个选择 |
+| <img src="docs/media/shot-07-回忆桌面.png" width="460" alt="回忆桌面"> | <img src="docs/media/shot-08-回忆.png" width="460" alt="回忆"> |
+| 09 推硬币进行中 | 10 三类对手围攻 |
+| <img src="docs/media/shot-09-推硬币.png" width="460" alt="推硬币"> | <img src="docs/media/shot-10-战斗.png" width="460" alt="三类对手"> |
+| 11 轻击命中 | 12 单波结算与战斗统计 |
+| <img src="docs/media/shot-11-连击.png" width="460" alt="轻击命中"> | <img src="docs/media/shot-12-结算.png" width="460" alt="结算"> |
 
 ## 操作速查
 

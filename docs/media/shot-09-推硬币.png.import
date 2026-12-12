@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c07bj272rukqi"
-path="res://.godot/imported/street.png-d52164ed2b9a79a41f1c7a163e91bd0d.ctex"
+uid="uid://d2xxwt3g7fwrw"
+path="res://.godot/imported/shot-09-推硬币.png-8243dcd6cc18ee5c2ee6e5c77db924af.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/media/street.png"
-dest_files=["res://.godot/imported/street.png-d52164ed2b9a79a41f1c7a163e91bd0d.ctex"]
+source_file="res://docs/media/shot-09-推硬币.png"
+dest_files=["res://.godot/imported/shot-09-推硬币.png-8243dcd6cc18ee5c2ee6e5c77db924af.ctex"]
 
 [params]
 

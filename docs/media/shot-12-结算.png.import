@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cxeeus724bdu0"
-path="res://.godot/imported/memory.png-c048e444b298a085f90d51b50f31839f.ctex"
+uid="uid://hxds81umgtbj"
+path="res://.godot/imported/shot-12-结算.png-ddbd45ee817fff0152187aedd83a58be.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/media/memory.png"
-dest_files=["res://.godot/imported/memory.png-c048e444b298a085f90d51b50f31839f.ctex"]
+source_file="res://docs/media/shot-12-结算.png"
+dest_files=["res://.godot/imported/shot-12-结算.png-ddbd45ee817fff0152187aedd83a58be.ctex"]
 
 [params]
 

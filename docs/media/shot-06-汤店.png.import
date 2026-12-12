@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bmtiy71l20g7q"
-path="res://.godot/imported/menu.png-2522d1c8b1746b2e89afbccdfc343e31.ctex"
+uid="uid://dneyeep0qirwr"
+path="res://.godot/imported/shot-06-汤店.png-8c7235c63d8d22c32fe86be0162888c5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/media/menu.png"
-dest_files=["res://.godot/imported/menu.png-2522d1c8b1746b2e89afbccdfc343e31.ctex"]
+source_file="res://docs/media/shot-06-汤店.png"
+dest_files=["res://.godot/imported/shot-06-汤店.png-8c7235c63d8d22c32fe86be0162888c5.ctex"]
 
 [params]
 
