@@ -13,7 +13,7 @@ public static class NeighborhoodEveningBalance
         foreach (var strategy in new[] { "advance", "guard-first" })
         foreach (var layout in new[] { -14, 0, 14 })
         {
-            var run = new NeighborhoodEvening();
+            var run = new NeighborhoodEvening(Enum.GetValues<EveningOpponent>());
             var second = first == EveningOpponent.Quick ? EveningOpponent.Guard : EveningOpponent.Quick;
             foreach (var opponent in new[] { first, second })
             {

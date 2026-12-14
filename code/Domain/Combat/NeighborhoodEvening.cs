@@ -21,11 +21,12 @@ public sealed class NeighborhoodEvening
     public const int DuelCost = 2;
     public const int PreparationCost = 1;
     public const int RestRecovery = 20;
+    public const int MaxFights = 3;
     private const int FightFatigue = 30;
-    private static readonly EveningOpponent[] Opponents = Enum.GetValues<EveningOpponent>();
     private readonly List<EveningFightRecord> fights = new();
     private readonly HashSet<EveningOpponent> observed = new();
     private EveningFight? activeFight;
+    public IReadOnlyList<EveningOpponent> Opponents { get; }
     public int TimeRemaining { get; private set; } = TimeBudget;
     public int Fatigue { get; private set; }
     public bool Rested { get; private set; }
@@ -37,9 +38,11 @@ public sealed class NeighborhoodEvening
     public bool CanRest => CanPrepare && Fatigue > 0 && !Rested;
     public bool CanBorrow => CanPrepare && !Borrowed.HasValue;
     public bool CanObserve(EveningOpponent opponent) => CanPrepare && Unfought(opponent) && !observed.Contains(opponent);
-    public bool IsComplete => activeFight == null && (fights.Count == Opponents.Length ||
+    public bool IsComplete => activeFight == null && (fights.Count == MaxFights ||
         (!Opponents.Any(o => Preview(o) != null) && !CanRest && !CanBorrow && !Opponents.Any(CanObserve)));
-    private bool CanPrepare => activeFight == null && TimeRemaining >= PreparationCost && fights.Count < Opponents.Length;
+    private bool CanPrepare => activeFight == null && TimeRemaining >= PreparationCost && fights.Count < MaxFights;
+
+    public NeighborhoodEvening(IEnumerable<EveningOpponent> opponents) => Opponents = opponents.Distinct().ToArray();
 
     private bool Unfought(EveningOpponent opponent) => Opponents.Contains(opponent) && fights.All(f => f.Fight.Opponent != opponent);
 
@@ -87,6 +90,23 @@ public sealed class NeighborhoodEvening
         Fatigue = Math.Min(60, Fatigue + FightFatigue);
         fights.Add(result);
         return true;
+    }
+
+    // Only called between fights: Fights holds settled records, so a restored run never has an active fight.
+    public EveningRunState ToState(string sceneId, Position2 origin) => new(sceneId, origin, TimeRemaining, Fatigue, Rested, Borrowed, NextWeapon,
+        Opponents, observed.OrderBy(o => o).ToArray(), fights.ToArray());
+
+    public static NeighborhoodEvening FromState(EveningRunState state)
+    {
+        var run = new NeighborhoodEvening(state.Opponents);
+        run.TimeRemaining = state.TimeRemaining;
+        run.Fatigue = state.Fatigue;
+        run.Rested = state.Rested;
+        run.Borrowed = state.Borrowed;
+        run.NextWeapon = state.NextWeapon;
+        foreach (var opponent in state.Observed) run.observed.Add(opponent);
+        run.fights.AddRange(state.Fights);
+        return run;
     }
 }
 

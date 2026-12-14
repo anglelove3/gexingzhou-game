@@ -127,6 +127,60 @@ public static class StoryBoutChecks
             Check.True(EveningStatePolicy.Validate(With(new("convenience_street", origin, 6, 0, false, null, null, Array.Empty<EveningOpponent>(), Array.Empty<EveningOpponent>(), Array.Empty<EveningFightRecord>())), StreetFixtures.Current()) != null, "空对手池应被拒绝");
             Check.True(EveningStatePolicy.Validate(With(new("convenience_street", origin, 6, 0, false, null, null, opponents, new[] { EveningOpponent.Quick }, Array.Empty<EveningFightRecord>())), StreetFixtures.Current()) == null, "合法观察记录应通过");
         }));
+        tests.Add(("StoryBout", "EveningRejectsTooManyFights", () =>
+        {
+            WorldSnapshot With(EveningRunState state) => new() { SceneId = "convenience_street", Stage = SliceStage.SliceComplete, Evening = state };
+            var origin = new Position2(240, 520);
+            var opponents = new[] { EveningOpponent.Quick, EveningOpponent.Guard };
+            var fight = new EveningFight(EveningOpponent.Quick, EveningWeapon.Wraps, 0, false);
+            EveningRunState WithFights(int count) => new("convenience_street", origin, 0, 0, false, null, null, opponents,
+                Array.Empty<EveningOpponent>(),
+                Enumerable.Range(0, count).Select(_ => new EveningFightRecord(fight, CombatResult.Won, 1, 80, 100, null, 90, 0)).ToArray());
+            Check.True(EveningStatePolicy.Validate(With(WithFights(NeighborhoodEvening.MaxFights)), StreetFixtures.Current()) == null,
+                "上限内的约战记录应通过");
+            Check.True(EveningStatePolicy.Validate(With(WithFights(NeighborhoodEvening.MaxFights + 1)), StreetFixtures.Current()) != null,
+                "超过上限的约战记录应被拒绝");
+        }));
+        tests.Add(("StoryBout", "EveningRejectsPoolWeaponsAndRecords", () =>
+        {
+            WorldSnapshot With(EveningRunState state) => new() { SceneId = "convenience_street", Stage = SliceStage.SliceComplete, Evening = state };
+            var origin = new Position2(240, 520);
+            var opponents = new[] { EveningOpponent.Quick, EveningOpponent.Guard };
+            var fight = new EveningFight(EveningOpponent.Quick, EveningWeapon.Wraps, 0, false);
+            EveningRunState State(EveningWeapon? borrowed = null, EveningWeapon? next = null, IReadOnlyList<EveningOpponent>? pool = null,
+                IReadOnlyList<EveningOpponent>? seen = null, IReadOnlyList<EveningFightRecord>? fights = null) =>
+                new("convenience_street", origin, 6, 0, false, borrowed, next, pool ?? opponents, seen ?? Array.Empty<EveningOpponent>(),
+                    fights ?? Array.Empty<EveningFightRecord>());
+            EveningFightRecord Record(CombatResult result = CombatResult.Won, double seconds = 1, int health = 80, double opening = 100,
+                double? firstContact = null, double firstFive = 90, int empty = 0, int attacks = 0, int hits = 0) =>
+                new(fight, result, seconds, health, opening, firstContact, firstFive, empty, attacks, hits);
+            bool Rejected(EveningRunState state) => EveningStatePolicy.Validate(With(state), StreetFixtures.Current()) != null;
+            Check.True(Rejected(State(pool: new[] { EveningOpponent.Quick, EveningOpponent.Quick })), "对手池重复应被拒绝");
+            Check.True(Rejected(State(pool: new[] { (EveningOpponent)7 })), "未定义对手应被拒绝");
+            Check.True(Rejected(State(seen: new[] { (EveningOpponent)7 })), "观察记录超出对手池应被拒绝");
+            Check.True(Rejected(State(borrowed: EveningWeapon.Wraps)), "默认护手不能当作借用武器");
+            Check.True(Rejected(State(next: EveningWeapon.Wraps)), "下一场武器不能是默认护手");
+            Check.True(Rejected(State(fights: new[] { Record(result: (CombatResult)7) })), "未定义约战结果应被拒绝");
+            Check.True(Rejected(State(fights: new[] { Record(seconds: double.NaN) })), "非有限秒数应被拒绝");
+            Check.True(Rejected(State(fights: new[] { Record(health: -1) })), "负生命应被拒绝");
+            Check.True(Rejected(State(fights: new[] { Record(empty: -1) })), "负空耐力次数应被拒绝");
+            Check.True(Rejected(State(fights: new[] { Record(attacks: -1) })), "负出手数应被拒绝");
+            Check.True(Rejected(State(fights: new[] { Record(hits: -1) })), "负命中数应被拒绝");
+            Check.True(Rejected(State(fights: new[] { Record(opening: double.NaN) })), "非有限开局耐力应被拒绝");
+            Check.True(Rejected(State(fights: new[] { Record(firstContact: double.NaN) })), "非有限首次接触耐力应被拒绝");
+            Check.True(Rejected(State(fights: new[] { Record(firstFive: double.NaN) })), "非有限前五秒最低耐力应被拒绝");
+            Check.True(Rejected(State(fights: new[] { new EveningFightRecord(fight with { Fatigue = 61 }, CombatResult.Won, 1, 80, 100, null, 90, 0) })),
+                "约战疲劳超上限应被拒绝");
+            Check.True(Rejected(State(fights: new[] { (EveningFightRecord)null! })), "空约战记录应被拒绝");
+            Check.True(Rejected(State(fights: new[] { new EveningFightRecord(null!, CombatResult.Won, 1, 80, 100, null, 90, 0) })), "约战缺对局应被拒绝");
+            Check.True(Rejected(new EveningRunState("convenience_street", origin, 6, 0, false, null, null, null!,
+                Array.Empty<EveningOpponent>(), Array.Empty<EveningFightRecord>())), "缺对手池应被拒绝");
+            Check.True(Rejected(new EveningRunState("convenience_street", origin, 6, 0, false, null, null, opponents,
+                null!, Array.Empty<EveningFightRecord>())), "缺观察记录应被拒绝");
+            Check.True(Rejected(new EveningRunState("convenience_street", origin, 6, 0, false, null, null, opponents,
+                Array.Empty<EveningOpponent>(), null!)), "缺约战记录应被拒绝");
+            Check.True(EveningStatePolicy.Validate(With(State()), StreetFixtures.Current()) == null, "合法当晚应通过");
+        }));
         tests.Add(("StoryBout", "JournalNoBouts", () =>
         {
             var view = JournalProjection.Build(new WorldSnapshot());

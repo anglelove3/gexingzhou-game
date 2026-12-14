@@ -7,7 +7,7 @@ public static class EveningStatePolicy
         if (snapshot.Evening is not { } state) return null;
         if (state.SceneId != "convenience_street" || snapshot.SceneId != "convenience_street" || snapshot.Stage != SliceStage.SliceComplete) return "当晚进度与场景或任务阶段不一致。";
         if (!navigation.Profiles.TryGetValue("convenience_street", out var profile) || !NavigationGeometry.CanStand(profile, state.Origin)) return "当晚起点不在可行走地面。";
-        if (state.TimeRemaining is < 0 or > 6 || state.Fatigue is < 0 or > 60 || state.Fights == null || state.Fights.Count > 3) return "当晚时间或疲劳异常。";
+        if (state.TimeRemaining is < 0 or > 6 || state.Fatigue is < 0 or > 60 || state.Fights == null || state.Fights.Count > NeighborhoodEvening.MaxFights) return "当晚时间或疲劳异常。";
         if (state.Opponents == null || state.Opponents.Count == 0 || state.Observed == null) return "当晚进度内容不完整。";
         if (state.Opponents.Distinct().Count() != state.Opponents.Count || state.Opponents.Any(o => !Enum.IsDefined(o))) return "当晚对手池异常。";
         if (state.Observed.Any(o => !state.Opponents.Contains(o))) return "当晚观察记录超出对手池。";
