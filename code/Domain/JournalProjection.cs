@@ -53,10 +53,33 @@ public static class JournalProjection
         foreach(var (fact,id,title) in HistoryFacts)
             if(snapshot.CompletedActions.Contains(fact)&&(id!="memory"||snapshot.CompletedActions.Contains("memory.food.resolve:soup-1")))
                 history.Add(new(id,title,HistoryContext(id)));
+        foreach(var entry in BoutEntries(snapshot))history.Add(entry);
         var discoveries=new List<JournalEntry>();
         foreach(var (id,title) in KnownDiscoveries)
             if(snapshot.DiscoveredIds.Contains(id))discoveries.Add(new(id,title,DiscoveryContext(id)));
         return new(CurrentGoal(snapshot),history.AsReadOnly(),discoveries.AsReadOnly());
+    }
+    private static IEnumerable<JournalEntry> BoutEntries(WorldSnapshot snapshot)
+    {
+        if(snapshot.Bouts is not {Count:>0} bouts)yield break;
+        var order=new List<string>();
+        foreach(var bout in bouts)if(!order.Contains(bout.OpponentId))order.Add(bout.OpponentId);
+        foreach(var opponent in order.Take(4))
+        {
+            var mine=bouts.Where(b=>b.OpponentId==opponent).ToArray();
+            var wins=mine.Count(b=>b.Result==CombatResult.Won);
+            var losses=mine.Count(b=>b.Result==CombatResult.Lost);
+            var stops=mine.Count(b=>b.Result==CombatResult.Running);
+            var parts=new List<string>();
+            if(wins>0)parts.Add(wins+" 胜");
+            if(losses>0)parts.Add(losses+" 负");
+            if(stops>0)parts.Add(stops+" 次收手");
+            var last=mine[^1];
+            var result=last.Result switch{CombatResult.Won=>"胜",CombatResult.Lost=>"负",_=>"收手"};
+            yield return new("bout-"+opponent,
+                "和"+StoryOpponents.Name(opponent)+"打了 "+mine.Length+" 局 · "+string.Join(" ",parts),
+                "最近一场 · "+result+" · "+last.Seconds.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" 秒 · 命中 "+last.Hits+"/"+last.Attacks);
+        }
     }
     private static string DiscoveryContext(string id)
     {

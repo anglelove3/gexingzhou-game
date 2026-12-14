@@ -127,5 +127,48 @@ public static class StoryBoutChecks
             Check.True(EveningStatePolicy.Validate(With(new("convenience_street", origin, 6, 0, false, null, null, Array.Empty<EveningOpponent>(), Array.Empty<EveningOpponent>(), Array.Empty<EveningFightRecord>())), StreetFixtures.Current()) != null, "空对手池应被拒绝");
             Check.True(EveningStatePolicy.Validate(With(new("convenience_street", origin, 6, 0, false, null, null, opponents, new[] { EveningOpponent.Quick }, Array.Empty<EveningFightRecord>())), StreetFixtures.Current()) == null, "合法观察记录应通过");
         }));
+        tests.Add(("StoryBout", "JournalNoBouts", () =>
+        {
+            var view = JournalProjection.Build(new WorldSnapshot());
+            Check.Equal(0, view.History.Count(x => x.Id.StartsWith("bout-", StringComparison.Ordinal)));
+        }));
+        tests.Add(("StoryBout", "JournalSingleBout", () =>
+        {
+            var view = JournalProjection.Build(Completed(Bout(1)));
+            var entry = view.History.Single(x => x.Id == "bout-quick");
+            Check.Equal("和快手梁打了 1 局 · 1 胜", entry.Title);
+            Check.Equal("最近一场 · 胜 · 12.5 秒 · 命中 5/7", entry.Body);
+        }));
+        tests.Add(("StoryBout", "JournalSameOpponentThree", () =>
+        {
+            var view = JournalProjection.Build(Completed(
+                Bout(1, result: CombatResult.Won), Bout(2, result: CombatResult.Lost), Bout(3, result: CombatResult.Won, seconds: 9, attacks: 3, hits: 2)));
+            var entry = view.History.Single(x => x.Id == "bout-quick");
+            Check.Equal("和快手梁打了 3 局 · 2 胜 1 负", entry.Title);
+            Check.Equal("最近一场 · 胜 · 9.0 秒 · 命中 2/3", entry.Body);
+        }));
+        tests.Add(("StoryBout", "JournalOnlyStops", () =>
+        {
+            var view = JournalProjection.Build(Completed(Bout(1, result: CombatResult.Running)));
+            var entry = view.History.Single(x => x.Id == "bout-quick");
+            Check.Equal("和快手梁打了 1 局 · 1 次收手", entry.Title);
+            Check.Equal("最近一场 · 收手 · 12.5 秒 · 命中 5/7", entry.Body);
+        }));
+        tests.Add(("StoryBout", "JournalFourOpponentsAfterFacts", () =>
+        {
+            var snapshot = Completed(
+                Bout(1, "street_duel", StoryOpponents.Quick, "a1"),
+                Bout(2, "street_pair", StoryOpponents.Roamer, "b2"),
+                Bout(3, "evening_duel", StoryOpponents.Guard, "b1", "stick", CombatResult.Lost),
+                Bout(4, "street_duel", StoryOpponents.Leader, "c2"),
+                Bout(5, "street_duel", StoryOpponents.Quick, "a1"))
+                with { CompletedActions = new HashSet<string> { "candy.hey.delivered:hey-1", "slice.complete:slice-1" } };
+            var view = JournalProjection.Build(snapshot);
+            var ids = view.History.Select(x => x.Id).ToArray();
+            Check.Equal("bout-quick,bout-roamer,bout-guard,bout-leader", string.Join(',', ids.Where(x => x.StartsWith("bout-", StringComparison.Ordinal))));
+            Check.True(ids.Take(ids.Length - 4).All(x => !x.StartsWith("bout-", StringComparison.Ordinal)), "战绩条目必须排在固定条目之后");
+            Check.Equal("和周哥打了 1 局 · 1 胜", view.History.Single(x => x.Id == "bout-leader").Title);
+            Check.True(JournalProjection.EndReflection(snapshot).Contains("和周哥打了 1 局"), "收尾卡应带上战绩");
+        }));
     }
 }
