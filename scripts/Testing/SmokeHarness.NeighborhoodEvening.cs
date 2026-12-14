@@ -65,9 +65,11 @@ public partial class SmokeHarness
         RequireVisibleText(notice, "若打两场，可用 2 格做准备");
         await Capture("evening-start");
         KeyPress(Key.F5);
-        KeyPress(Key.F9);
         await Frames(3);
-        Require(!main.Dialogue.IsOpen && task.Text.Contains("6/6"), "Story save/load keys must leave the evening in place");
+        Require(!main.Dialogue.IsOpen && task.Text.Contains("6/6"), "The evening save key must leave the evening in place");
+        var manual = session.ManualSaves.Load();
+        Require(manual.Status == LoadStatus.Loaded && manual.Snapshot!.Evening is { TimeRemaining: 6, Fights.Count: 0 },
+            "F5 must write the running evening into the manual slot");
 
         await WalkTo(430, 455);
         await Select("观察守势手");
@@ -248,8 +250,9 @@ public partial class SmokeHarness
             "The last-slot rest must settle and report its spent time and unused bout");
         await Finish(main);
         var autoSave = System.IO.Directory.GetFiles(directory, "save.json").Single();
+        var manualSave = System.IO.Directory.GetFiles(directory, "manual.json").Single();
         foreach (var entry in before)
-            if (entry.Key != autoSave)
+            if (entry.Key != autoSave && entry.Key != manualSave)
                 Require(System.IO.File.Exists(entry.Key) && entry.Value.SequenceEqual(System.IO.File.ReadAllBytes(entry.Key)),
                     "Evening changed an existing story save: " + entry.Key);
         var bouts = session.Snapshot.Bouts!;

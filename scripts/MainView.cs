@@ -78,7 +78,8 @@ public partial class MainView : Control
             Theme=s.CreateUiTheme();lastFont=s.Options.SubtitleSize;
             display.Configure(World);
             heardVoice=s.Snapshot.InvitationState.VoiceReceived;heardRing=s.Snapshot.InvitationState.PhoneRinging;Audio.SetScene(s.Snapshot.SceneId);
-            if(s.Snapshot.Stage==SliceStage.SliceComplete)SliceEnd.ShowCompleted();
+            if(s.Snapshot.Evening is {} eveningState)RestoreEvening(eveningState);
+            if(s.Snapshot.Stage==SliceStage.SliceComplete&&s.Snapshot.Evening==null)SliceEnd.ShowCompleted();
         }
         catch(InvalidOperationException ex){SceneBindings.ReportFailure(this,ex.Message);}
     }

@@ -490,7 +490,7 @@ public partial class SmokeHarness : Node
         if(s.Snapshot.Stage!=stage||s.Snapshot.CandyCount!=candy||s.PendingRestore!=null)throw new Exception("Checkpoint not restored");
         if(s.Snapshot.SceneId!="memory_soup_table")
         {
-            var ended=s.Snapshot.Stage==GeXingzhou.Domain.SliceStage.SliceComplete;
+            var ended=s.Snapshot.Stage==GeXingzhou.Domain.SliceStage.SliceComplete&&s.Snapshot.Evening==null;
             var expectedFlow=ended?GeXingzhou.Domain.FlowState.EndCard:GeXingzhou.Domain.FlowState.Field;
             if(main.World.Player.Position.X!=expected.X||s.Flow!=expectedFlow||ended&&!main.SliceEnd.IsOpen)throw new Exception("Restore position or input lock wrong");
             if(ended)main.SliceEnd.Close();

@@ -163,6 +163,11 @@ public partial class GameSession : Node
         Snapshot=Snapshot with{Bouts=bouts.Append(bout with{Id="bout-"+(bouts.Count+1)}).ToArray()};
         return SaveCheckpoint();
     }
+    public SaveResult SaveEvening(EveningRunState? state)
+    {
+        Snapshot=Snapshot with{Evening=state};
+        return SaveCheckpoint();
+    }
     public void MarkFirstCommunityObservation()
     {
         if(Snapshot.CompletedActions.Contains("observation.community.first"))return;
