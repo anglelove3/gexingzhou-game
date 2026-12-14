@@ -43,6 +43,7 @@ public partial class SmokeHarness : Node
                 else {await CombatChecks();GD.Print("GODOT_CHECKS_PASS Combat");}
                 await DrainAudio();GetTree().Quit();return;
             }
+            if(suite=="EveningResume"){await EveningResumeChecks();GD.Print("GODOT_CHECKS_PASS EveningResume");await DrainAudio();GetTree().Quit();return;}
             if(suite=="PhoneAudio"){await PhoneAudioChecks();GD.Print("GODOT_CHECKS_PASS PhoneAudio");await DrainAudio();GetTree().Quit();return;}
             if(suite=="MemoryInterruption"){await MemoryInterruptionChecks();GD.Print("GODOT_CHECKS_PASS MemoryInterruption");await DrainAudio();GetTree().Quit();return;}
             if(suite=="ModalFocus"){await ModalFocusChecks();GD.Print("GODOT_CHECKS_PASS ModalFocus");await DrainAudio();GetTree().Quit();return;}
