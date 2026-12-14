@@ -514,7 +514,7 @@ public partial class SmokeHarness : Node
         var failures=new List<string>();void Verify(bool ok,string name){if(!ok)failures.Add(name);GD.Print((ok?"RECOVERY_PASS ":"RECOVERY_FAIL ")+name);}
         var s=GetNode<GameSession>("/root/GameSession");s.NewGame();
         var context=new GeXingzhou.Domain.SceneReturnContext("soup_shop",new(400,430),"soup.return",true);
-        s.PendingRestore=GeXingzhou.Domain.SaveV4Codec.CreateNew(s.Options,s.Navigation) with {Stage=GeXingzhou.Domain.SliceStage.MemoryActive,SceneId="memory_soup_table",PlayerPosition=new(320,280),MemoryState=new(),MemoryOrdinal=1,ReturnContext=context};
+        s.PendingRestore=GeXingzhou.Domain.SaveV5Codec.CreateNew(s.Options,s.Navigation) with {Stage=GeXingzhou.Domain.SliceStage.MemoryActive,SceneId="memory_soup_table",PlayerPosition=new(320,280),MemoryState=new(),MemoryOrdinal=1,ReturnContext=context};
         var main=GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate<MainView>();AddChild(main);await Frames(3);
         foreach(var broken in new[]{false,true}) {
             if(broken){var testRoot=ProjectSettings.GlobalizePath("res://test-output/");if(!s.SaveDirectory.StartsWith(testRoot))throw new Exception("Unsafe test directory");System.IO.Directory.CreateDirectory(s.SaveDirectory);System.IO.File.WriteAllText(System.IO.Path.Combine(s.SaveDirectory,"manual.json"),"{broken");}
