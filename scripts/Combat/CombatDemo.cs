@@ -29,7 +29,10 @@ public partial class CombatDemo : Control
     private int blockedSequence = -1, counterPunchSequence = -1;
     private EveningFight? eveningFight;
     private EveningFightMetrics? eveningMetrics;
+    private StoryBoutMetrics? boutMetrics;
     private int eveningCueUntil = -1;
+    public EveningFight? CurrentEveningFight => eveningFight;
+    public StoryBout? BoutDraft { get; private set; }
     public EveningFightRecord? EveningResult => eveningFight is { } fight ? eveningMetrics?.Result(fight, streetDuelCounterHit) : null;
     public string StreetPairReport()
     {
@@ -173,6 +176,7 @@ public partial class CombatDemo : Control
             opponent.X = storySparOrigin.X + 56;
         }
         if (eveningFight != null) eveningMetrics = new(Match);
+        boutMetrics = new StoryBoutMetrics(Match);
         arena.DrawCourt = false;
         arena.Match = Match;
         GetNode<Control>("Letterbox").Hide();
@@ -198,6 +202,17 @@ public partial class CombatDemo : Control
     {
         if (storySparFinished is not { } finished || Screen != "fight") return;
         storySparRemaining = 0;
+        if (Match is { } match && boutMetrics is { } metrics)
+            BoutDraft = new StoryBout
+            {
+                Result = match.Result,
+                Seconds = match.Statistics.ActiveSeconds,
+                Health = match.Player.Health,
+                Attacks = StoryBoutMetrics.CountAttacks(match.Statistics),
+                Hits = metrics.Hits,
+                CounterHit = streetDuelCounterHit,
+                ChargedHit = metrics.ChargedHit
+            };
         ChangeScreen("story-return");
         audio.BeginShutdown();
         finished();
@@ -510,6 +525,7 @@ public partial class CombatDemo : Control
             if (storySparFinished != null)
             {
                 PlayEvents(Match.Events);
+                boutMetrics?.ObserveStep();
                 if (streetDuelBounds.HasValue)
                 {
                     if (!streetPair) TrackStreetDuelFeedback(Match, counterWasAvailable);

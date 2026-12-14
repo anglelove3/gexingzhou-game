@@ -207,7 +207,17 @@ public partial class SmokeHarness
             Require(main.World.Player.Position == new Vector2(550, 520) && !main.IsNeighborhoodEvening,
                 "Pair practice must return to the ordinary street");
         }
-        Require(savedBytes.SequenceEqual(System.IO.File.ReadAllBytes(savePath)), "Street practice changed the story checkpoint");
+        Require(!savedBytes.SequenceEqual(System.IO.File.ReadAllBytes(savePath)), "Recording bouts must update the story checkpoint");
+        var bouts = session.Snapshot.Bouts!;
+        Require(bouts.Count == 15, "Street practice must record every bout");
+        Require(bouts.Take(6).All(b => b.Mode == "street_duel" && b.OpponentId == "quick" && b.WaveId == "a1"), "Street duel bouts wrong");
+        Require(bouts.Skip(6).All(b => b.Mode == "street_pair" && b.OpponentId == "roamer" && b.WaveId == "b2"), "Street pair bouts wrong");
+        Require(bouts[0].Result == CombatResult.Running, "Exit must record as an early stop");
+        Require(bouts[2].CounterHit && bouts[2].Hits >= 1, "Counter ending must record the counter hit");
+        Require(bouts[3].Hits >= 1 && !bouts[3].CounterHit, "Late hit must not count as a counter");
+        Require(bouts[5].Result == CombatResult.Lost && bouts[5].Hits == 0, "Loss ending must record a loss without player hits");
+        Require(bouts.All(b => b.Hits >= 0 && b.Attacks >= 0 && b.Health >= 0 && b.Seconds >= 0), "Bout numbers out of range");
+        Require(session.Saves.Load().Snapshot!.Bouts!.Count == 15, "Street practice bouts must be persisted");
         Require(combatBytes.SequenceEqual(System.IO.File.ReadAllBytes(combatPath)), "Street practice changed independent combat progress");
         main = await Restart(main);
         Require(main.World.GetTarget("street-duel") is { IsActive: true } && main.GetNodeOrNull<CombatDemo>("StreetDuel") == null,

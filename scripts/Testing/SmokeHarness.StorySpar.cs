@@ -83,6 +83,15 @@ public partial class SmokeHarness
                 session.Snapshot.CompletedActions.SetEquals(before.CompletedActions), "The spar must not change story progress");
             Require(spar.Progress.Experience == 0, "Story spar must award no practice experience");
         }
+        var bouts = session.Snapshot.Bouts!;
+        Require(bouts.Count == 4, "Story spar must record one bout per fight");
+        Require(bouts.Select(b => b.Id).SequenceEqual(new[] { "bout-1", "bout-2", "bout-3", "bout-4" }), "Bout ids must be sequential");
+        Require(bouts.All(b => b.Mode == "story_spar" && b.OpponentId == "quick" && b.WaveId == "a1" && b.WeaponId == "wraps" && !b.GrowthCredited),
+            "Story spar bout fields wrong");
+        Require(bouts[0].Result == CombatResult.Running && bouts[1].Result == CombatResult.Won &&
+            bouts[2].Result == CombatResult.Lost && bouts[3].Result == CombatResult.Running, "Story spar results wrong");
+        Require(bouts.All(b => b.Hits >= 0 && b.Attacks >= 0 && b.Seconds >= 0 && b.Health >= 0), "Story spar bout numbers out of range");
+        Require(session.Saves.Load().Snapshot!.Bouts!.Count == 4, "Story checkpoint must persist the bouts");
         Require(System.IO.File.ReadAllBytes(combatSave).SequenceEqual(combatBefore), "Story spar changed independent combat save bytes");
         Require(session.Saves.Load().Snapshot is { Stage: SliceStage.CandyHeyDelivered, SceneId: "convenience_street" },
             "The story checkpoint must remain safe after returning");

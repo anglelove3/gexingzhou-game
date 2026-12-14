@@ -247,7 +247,19 @@ public partial class SmokeHarness
             end.Text.Contains("快拳手 · 提前收手") && end.Text.Contains("守势手 · 未约战"),
             "The last-slot rest must settle and report its spent time and unused bout");
         await Finish(main);
-        Require(before.All(entry => entry.Value.SequenceEqual(System.IO.File.ReadAllBytes(entry.Key))), "Evening changed an existing story save");
+        var autoSave = System.IO.Directory.GetFiles(directory, "save.json").Single();
+        foreach (var entry in before)
+            if (entry.Key != autoSave)
+                Require(System.IO.File.Exists(entry.Key) && entry.Value.SequenceEqual(System.IO.File.ReadAllBytes(entry.Key)),
+                    "Evening changed an existing story save: " + entry.Key);
+        var bouts = session.Snapshot.Bouts!;
+        Require(bouts.Count == 5 && bouts.All(b => b.Mode == "evening_duel"), "Evening must record five evening duels");
+        Require(bouts.All(b => b.WaveId == StoryOpponents.WaveId(b.OpponentId) && b.WeaponId is "wraps" or "gloves" or "stick"),
+            "Evening bout opponent or weapon wrong");
+        Require(bouts.Count(b => b.Result == CombatResult.Won) == 1 && bouts.Count(b => b.Result == CombatResult.Lost) == 1 &&
+            bouts.Count(b => b.Result == CombatResult.Running) == 3, "Evening bout results wrong");
+        Require(bouts[0].WeaponId == "stick" && bouts[3].ChargedHit, "Borrowed stick and charged hit must be recorded");
+        Require(session.Saves.Load().Snapshot!.Bouts!.Count == 5, "Evening bouts must be persisted");
         Require(session.Snapshot.Stage == SliceStage.SliceComplete, "Evening changed the main story stage");
         main.Free();
         await Frames(2);

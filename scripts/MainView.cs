@@ -276,6 +276,23 @@ public partial class MainView : Control
     {
         if (storySpar != spar) return;
         storySpar = null;
+        var session = GetNode<GameSession>("/root/GameSession");
+        if (showDialogue && spar.BoutDraft is { } draft && spar.Match is { } match)
+        {
+            var (mode, opponentId, waveId) = spar.Name.ToString() switch
+            {
+                "StorySpar" => ("story_spar", StoryOpponents.Quick, "a1"),
+                "StreetDuel" => ("street_duel", StoryOpponents.Quick, "a1"),
+                "StreetPair" => ("street_pair", StoryOpponents.Roamer, "b2"),
+                "EveningDuel" => ("evening_duel", StoryOpponents.OpponentId(spar.CurrentEveningFight!.Opponent), spar.CurrentEveningFight!.WaveId),
+                _ => ("", "", "")
+            };
+            if (mode.Length > 0)
+            {
+                var recorded = session.RecordBout(draft with { Mode = mode, OpponentId = opponentId, WaveId = waveId, WeaponId = match.Player.Stats.Weapon.Id });
+                if (!recorded.Success) ShowNonBlockingNotice("战绩", "这一场没能记进存档：" + recorded.Message);
+            }
+        }
         spar.SetProcessInput(false);
         spar.Hide();
         spar.QueueFree();
@@ -284,7 +301,7 @@ public partial class MainView : Control
         World.Player.SetInputLocked(false);
         GetNode<Control>("HUD").Show();
         Audio.SetPaused(false);
-        GetNode<GameSession>("/root/GameSession").Flow = FlowState.Field;
+        session.Flow = FlowState.Field;
         if (showDialogue && spar.Name == "StreetPair") Dialogue.ShowText("双人短练", spar.StreetPairReport(), bodyLines: 3);
         else if (showDialogue && spar.Name == "EveningDuel") FinishEveningFight(spar);
         else if (showDialogue) ShowDialogue(spar.Name == "StreetDuel" ? spar.StreetDuelFeedback : "hey.spar.end");
