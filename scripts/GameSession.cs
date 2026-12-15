@@ -50,6 +50,17 @@ public partial class GameSession : Node
     public string EventWarning {get;private set;}="";
     public string FontWarning {get;private set;}="";
     public FlowState Flow {get;set;} = FlowState.Field;
+    public CombatCatalog? CombatCatalog {get;private set;}
+    public CombatRepository? CombatSaves {get;private set;}
+    public string CombatSaveDirectory {get;private set;}="";
+    public string CombatProgressWarning {get;private set;}="";
+    public CombatProgress? LoadCombatProgress()
+    {
+        if(CombatSaves==null)return null;
+        var loaded=CombatSaves.Load();
+        CombatProgressWarning=loaded.Status is LoadStatus.Loaded or LoadStatus.NotFound?"":"独立练习进度读不出来，这场按初始属性打。";
+        return loaded.Status==LoadStatus.Loaded?loaded.Progress:null;
+    }
     // Autoload outlives detached scene candidates and retains notifications they cannot receive.
     public bool ApplicationFocused {get;private set;}=true;
     private bool quitting;
@@ -114,6 +125,14 @@ public partial class GameSession : Node
         Saves=new(SaveDirectory,"auto",codec);ManualSaves=new(SaveDirectory,"manual",codec);
         InitializePreferences();Snapshot=Navigation!=null?SaveV5Codec.CreateNew(Options,Navigation):new(){SchemaVersion=5,ContentVersion="vs01-0.5",PlayerPosition=new(320,460),Settings=Options,Bouts=Array.Empty<StoryBout>()};
         Recorder=new(System.IO.Path.Combine(SaveDirectory,"behavior"),Options.RecordEventsEnabled);
+        try
+        {
+            var catalog=GeXingzhou.Domain.CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
+            CombatCatalog=catalog;
+            CombatSaveDirectory=ProjectSettings.GlobalizePath(testing?location+"/combat-v1":"user://saves/combat-v1");
+            CombatSaves=new(CombatSaveDirectory,catalog);
+        }
+        catch(ArgumentException ex){ContentError+="\n战斗配置加载失败："+ex.Message;}
     }
     private void InitializePreferences()
     {

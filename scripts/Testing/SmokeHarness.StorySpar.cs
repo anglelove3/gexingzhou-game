@@ -50,7 +50,7 @@ public partial class SmokeHarness
             var spar = main.GetNodeOrNull<CombatDemo>("StorySpar");
             Require(spar?.Match?.Wave.Id == "a1" && spar.Match.Enemies.Count == 1, "Sparring must enter one fixed opponent");
             var bout = spar!.Match!;
-            Require(spar.Progress.Experience == 0 && !main.World.Player.Visible, "Sparring must use fixed stats with a single visible player");
+            Require(spar.Progress.Experience == 30 && !main.World.Player.Visible, "Sparring must use shared stats with a single visible player");
             KeyPress(Key.J);
             await Frames(4);
             Require(bout.Statistics.LightAttacks == 1 && !main.Journal.IsOpen, "J must reach the spar without opening the street journal");
@@ -81,7 +81,7 @@ public partial class SmokeHarness
                 "Ending the spar must restore the same street position and input");
             Require(session.Snapshot.Stage == before.Stage && session.Snapshot.CandyCount == before.CandyCount &&
                 session.Snapshot.CompletedActions.SetEquals(before.CompletedActions), "The spar must not change story progress");
-            Require(spar.Progress.Experience == 0, "Story spar must award no practice experience");
+            Require(spar.Progress.Experience == 30, "Story spar must use the shared practice experience");
         }
         var bouts = session.Snapshot.Bouts!;
         Require(bouts.Count == 4, "Story spar must record one bout per fight");

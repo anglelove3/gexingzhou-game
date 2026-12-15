@@ -7,6 +7,7 @@ public partial class CombatDemo : Control
     public CombatProgress Progress { get; private set; } = null!;
     public CombatMatch? Match { get; private set; }
     public string Screen { get; private set; } = "prepare";
+    public string ProgressWarning { get; private set; } = "";
     private CombatRepository repository = null!;
     private CombatArena arena = null!;
     private AudioDirector audio = null!;
@@ -124,21 +125,16 @@ public partial class CombatDemo : Control
         try
         {
             var session = GetNode<GameSession>("/root/GameSession"); Theme = session.CreateUiTheme();
-            Catalog = CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
+            Catalog = session.CombatCatalog ?? throw new InvalidOperationException("战斗配置不可用。");
             arena = GetNode<CombatArena>("Arena");
             audio = GetNode<AudioDirector>("Audio"); settings = GetNode<SettingsController>("Settings"); choices = GetNode<ChoiceController>("Choices");
             if (storySparFinished != null)
             {
-                StartStorySpar(session.Options.ReducedMotion);
+                StartStorySpar(session, session.Options.ReducedMotion);
                 return;
             }
-            var args = OS.GetCmdlineUserArgs();
-            var testing = args.Any(a => a.StartsWith("--suite=", StringComparison.Ordinal));
-            var supplied = args.FirstOrDefault(a => a.StartsWith("--test-save-root=", StringComparison.Ordinal))?.Split('=', 2)[1];
-            var root = testing ? "res://test-output/integration/combat-" + Guid.NewGuid().ToString("N") : "user://saves";
-            if (supplied != null && supplied.StartsWith("res://test-output/", StringComparison.Ordinal) && !supplied.Contains("..")) root = supplied;
-            saveDirectory = ProjectSettings.GlobalizePath(root + "/combat-v1");
-            repository = new(saveDirectory, Catalog);
+            saveDirectory = session.CombatSaveDirectory;
+            repository = session.CombatSaves ?? throw new InvalidOperationException("战斗配置不可用。");
             BindUi(); BindChallengeUi();
             var loaded = repository.Load();
             blockedSave = loaded.Status != LoadStatus.Loaded && (loaded.Status != LoadStatus.NotFound || repository.LoadBackup().Status != LoadStatus.NotFound);
@@ -149,9 +145,10 @@ public partial class CombatDemo : Control
         { SceneBindings.ReportFailure(this, ex.Message); }
     }
 
-    private void StartStorySpar(bool reducedMotion)
+    private void StartStorySpar(GameSession session, bool reducedMotion)
     {
-        Progress = CombatProgress.New(Catalog);
+        Progress = session.LoadCombatProgress() ?? CombatProgress.New(Catalog);
+        ProgressWarning = session.CombatProgressWarning;
         attemptProgress = Progress;
         Match = streetPair ? CombatMatch.CreateStreetPair(Catalog, streetDuelBounds!.Value) :
             eveningFight is { } fight ? CombatMatch.CreateEvening(Catalog, fight, streetDuelBounds) :

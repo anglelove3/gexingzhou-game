@@ -307,6 +307,7 @@ public partial class MainView : Control
         else if (showDialogue && spar.Name == "EveningDuel") FinishEveningFight(spar);
         else if (showDialogue) ShowDialogue(spar.Name == "StreetDuel" ? spar.StreetDuelFeedback : "hey.spar.end");
         else ShowNonBlockingNotice("对练", "对练暂时进不去，可以接着在街上走走。");
+        if (spar.ProgressWarning.Length > 0) ShowNonBlockingNotice("对练", spar.ProgressWarning);
     }
     private void OpenSoupMeeting()
     {
