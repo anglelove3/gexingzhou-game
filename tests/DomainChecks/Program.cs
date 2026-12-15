@@ -37,6 +37,7 @@ CombatChallengeChecks.Register(tests);
 CombatBalanceChecks.Register(tests);
 NeighborhoodEveningChecks.Register(tests);
 StoryBuildChecks.Register(tests);
+StoryUnlockChecks.Register(tests);
 StoryBoutChecks.Register(tests);
 SaveV5Checks.Register(tests);
 string? filter = null;
