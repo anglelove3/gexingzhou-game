@@ -219,6 +219,37 @@ public partial class SmokeHarness
         Require(bouts.All(b => b.Hits >= 0 && b.Attacks >= 0 && b.Health >= 0 && b.Seconds >= 0), "Bout numbers out of range");
         Require(session.Saves.Load().Snapshot!.Bouts!.Count == 15, "Street practice bouts must be persisted");
         Require(combatBytes.SequenceEqual(System.IO.File.ReadAllBytes(combatPath)), "Street practice changed independent combat progress");
+        var reset = new CombatRepository(combatDirectory, catalog);
+        Require(reset.PreserveForNewGame().Success, "Could not preserve the seeded practice progress");
+        Require(reset.Save(CombatProgress.New(catalog)).Success, "Could not reset the practice progress");
+        var creditedBytes = System.IO.File.ReadAllBytes(combatPath);
+        for (int round = 1; round <= 2; round++)
+        {
+            await Frames(20);
+            KeyPress(Key.E);
+            await Frames(3);
+            await Choose(main, 0);
+            Require(main.Dialogue.IsOpen, "The growth bout must open its introduction");
+            await Finish(main);
+            var growth = main.GetNodeOrNull<CombatDemo>("StreetDuel");
+            Require(growth?.Match is { Wave.Id: "a1" }, "The growth bout must start the quick wave");
+            growth!.Match!.Enemies.Single().ReceiveHit(growth.Match.Player, growth.Catalog.Move("light1") with { Power = 100 });
+            await Frames(6);
+            await Finish(main);
+            var credited = session.CombatSaves!.Load();
+            Require(credited.Status == LoadStatus.Loaded && credited.Progress!.Validate(catalog) == null, "The credited practice progress must stay valid");
+            if (round == 1)
+            {
+                Require(credited.Progress!.Completed.Contains("a1") && credited.Progress.Experience == 30 && session.Snapshot.Bouts!.Last().GrowthCredited,
+                    "A story win must credit the unlocked independent wave");
+                creditedBytes = System.IO.File.ReadAllBytes(combatPath);
+            }
+            else
+            {
+                Require(creditedBytes.SequenceEqual(System.IO.File.ReadAllBytes(combatPath)) && !session.Snapshot.Bouts!.Last().GrowthCredited,
+                    "A repeated win must not rewrite the practice save");
+            }
+        }
         main = await Restart(main);
         Require(main.World.GetTarget("street-duel") is { IsActive: true } && main.GetNodeOrNull<CombatDemo>("StreetDuel") == null,
             "Completed story must reload with a fresh street practice spot");

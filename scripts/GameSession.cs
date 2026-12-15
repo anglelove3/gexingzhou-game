@@ -187,6 +187,19 @@ public partial class GameSession : Node
         Snapshot=Snapshot with{Evening=state};
         return SaveCheckpoint();
     }
+    public const string GrowthAlreadyCredited="这一关的成长已经记过了。";
+    public (bool Credited,string Message) CreditGrowth(string waveId)
+    {
+        if(CombatSaves==null||CombatCatalog==null)return (false,"战斗配置不可用，这次不计成长。");
+        var catalog=CombatCatalog;var saves=CombatSaves;
+        var loaded=saves.Load();
+        if(loaded.Status is not (LoadStatus.Loaded or LoadStatus.NotFound))return (false,loaded.Message);
+        var current=loaded.Progress??CombatProgress.New(catalog);
+        if(!current.CanEnter(waveId,catalog))return (false,"独立练习还没打到这一关，这次只记故事战绩。");
+        if(current.Completed.Contains(waveId))return (false,GrowthAlreadyCredited);
+        var saved=saves.Save(current.Reward(waveId,catalog));
+        return saved.Success?(true,"独立练习的成长也记了一笔。"):(false,saved.Message);
+    }
     public void MarkFirstCommunityObservation()
     {
         if(Snapshot.CompletedActions.Contains("observation.community.first"))return;

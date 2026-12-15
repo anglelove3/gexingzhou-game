@@ -290,8 +290,11 @@ public partial class MainView : Control
             };
             if (mode.Length > 0)
             {
-                var recorded = session.RecordBout(draft with { Mode = mode, OpponentId = opponentId, WaveId = waveId, WeaponId = match.Player.Stats.Weapon.Id });
+                (bool Credited, string Message) growth = draft.Result == CombatResult.Won ? session.CreditGrowth(waveId) : (false, "");
+                var recorded = session.RecordBout(draft with { Mode = mode, OpponentId = opponentId, WaveId = waveId,
+                    WeaponId = match.Player.Stats.Weapon.Id, GrowthCredited = growth.Credited });
                 if (!recorded.Success) ShowNonBlockingNotice("战绩", "这一场没能记进存档：" + recorded.Message);
+                else if (growth.Message.Length > 0 && growth.Message != GameSession.GrowthAlreadyCredited) ShowNonBlockingNotice("成长", growth.Message);
             }
         }
         spar.SetProcessInput(false);
