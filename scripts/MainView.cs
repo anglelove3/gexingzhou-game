@@ -30,7 +30,13 @@ public partial class MainView : Control
     private float noticeTop, noticeHeight;
     private CombatDemo? storySpar;
     private string streetDuelOpponent = StoryOpponents.Quick;
-    private static readonly Rect2 StreetDuelArea = new(440, 458, 220, 94);
+    private static readonly Dictionary<string, Rect2> StreetDuelAreas = new()
+    {
+        [StoryOpponents.Quick] = new(440, 458, 220, 94),
+        [StoryOpponents.Guard] = new(900, 458, 220, 94),
+        [StoryOpponents.Roamer] = new(120, 458, 220, 94),
+        [StoryOpponents.Leader] = new(1240, 458, 220, 94)
+    };
     public override void _Ready()
     {
         try
@@ -152,7 +158,7 @@ public partial class MainView : Control
             else if(s.Snapshot.Stage>=SliceStage.CandyHeyDelivered)OfferHey();else ShowNotice("Hey哥","先去小区门口找张大炮吧。");
         }
         else if (target.ActionId == "street.duel" && s.Snapshot.Stage == SliceStage.SliceComplete)
-            OpenStreetPracticeMenu();
+            OpenStreetPracticeMenu(target);
         else if(target.ActionId=="soup.meet")
         {
             if(s.Snapshot.Stage<SliceStage.CandyHeyDelivered){ShowNotice("桌边","先把张大炮托你的喜糖交给Hey哥。");return;}
@@ -211,26 +217,28 @@ public partial class MainView : Control
         BeginPractice("StorySpar", (spar, finished) => spar.ConfigureStorySpar(origin, finished));
     }
 
-    private void BeginStreetDuel()
+    private void BeginStreetDuel(string opponentId)
     {
         var session = GetNode<GameSession>("/root/GameSession");
         if (session.Snapshot.Stage != SliceStage.SliceComplete || World.SceneId != "convenience_street") return;
-        if (!TryStreetDuelBounds(out var bounds)) return;
-        streetDuelOpponent = StoryOpponents.Quick;
-        BeginPractice("StreetDuel", (spar, finished) => spar.ConfigureStreetDuel(bounds, ProjectStreetDuel, "a1", finished));
+        if (!TryStreetDuelBounds(opponentId, out var bounds)) return;
+        streetDuelOpponent = opponentId;
+        BeginPractice("StreetDuel", (spar, finished) => spar.ConfigureStreetDuel(bounds, ProjectStreetDuel, StoryOpponents.WaveId(opponentId), finished));
     }
+
+    private static string StreetDuelIntroId(string opponentId) => opponentId == StoryOpponents.Quick ? "street.duel.intro" : $"street.duel.{opponentId}.intro";
 
     private void BeginStreetPair()
     {
         var session = GetNode<GameSession>("/root/GameSession");
         if (session.Snapshot.Stage != SliceStage.SliceComplete || World.SceneId != "convenience_street" ||
-            !TryStreetDuelBounds(out var bounds)) return;
+            !TryStreetDuelBounds(StoryOpponents.Quick, out var bounds)) return;
         BeginPractice("StreetPair", (spar, finished) => spar.ConfigureStreetPair(bounds, ProjectStreetDuel, finished));
     }
 
-    private bool TryStreetDuelBounds(out CombatBounds bounds)
+    private bool TryStreetDuelBounds(string opponentId, out CombatBounds bounds)
     {
-        var area = StreetDuelArea;
+        var area = StreetDuelAreas[opponentId];
         bounds = new(area.Position.X, area.Position.Y, area.End.X, area.End.Y);
         var corners = new Position2[] { new(area.Position.X, area.Position.Y), new(area.End.X, area.Position.Y),
             new(area.End.X, area.End.Y), new(area.Position.X, area.End.Y) };
@@ -292,11 +300,14 @@ public partial class MainView : Control
             };
             if (mode.Length > 0)
             {
+                var unlockedBefore = StoryUnlockPolicy.Unlocked(session.Snapshot);
                 (bool Credited, string Message) growth = draft.Result == CombatResult.Won ? session.CreditGrowth(waveId) : (false, "");
                 var recorded = session.RecordBout(draft with { Mode = mode, OpponentId = opponentId, WaveId = waveId,
                     WeaponId = match.Player.Stats.Weapon.Id, GrowthCredited = growth.Credited });
                 if (!recorded.Success) ShowNonBlockingNotice("战绩", "这一场没能记进存档：" + recorded.Message);
                 else if (growth.Message.Length > 0 && growth.Message != GameSession.GrowthAlreadyCredited) ShowNonBlockingNotice("成长", growth.Message);
+                var arrived = StoryUnlockPolicy.Unlocked(session.Snapshot).Where(id => !unlockedBefore.Contains(id)).ToArray();
+                if (arrived.Length > 0) ShowNonBlockingNotice("街口", string.Join("、", arrived.Select(StoryOpponents.Name)) + "来了。");
             }
         }
         spar.SetProcessInput(false);

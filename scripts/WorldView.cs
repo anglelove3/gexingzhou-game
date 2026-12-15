@@ -49,7 +49,9 @@ public partial class WorldView : Node2D
     public void RefreshQuestActors(WorldSnapshot snapshot, bool streetDuelActive = false)
     {
         GetTarget("cannon")?.SetActive(SceneId=="community_gate"&&snapshot.InvitationState.CarArrived&&snapshot.Stage<=SliceStage.InvitationResolved);
-        GetTarget("street-duel")?.SetActive(snapshot.Stage == SliceStage.SliceComplete && !streetDuelActive);
+        var unlocked = StoryUnlockPolicy.Unlocked(snapshot);
+        foreach (var opponent in StoryOpponents.All)
+            GetTarget(StoryOpponents.NodeId(opponent))?.SetActive(snapshot.Stage == SliceStage.SliceComplete && !streetDuelActive && unlocked.Contains(opponent));
     }
     public void ShowCandyHandover()
     {

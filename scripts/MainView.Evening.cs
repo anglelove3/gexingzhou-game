@@ -9,13 +9,27 @@ public partial class MainView
     private bool eveningSummaryOpen;
     public bool IsNeighborhoodEvening => evening != null;
 
-    private void OpenStreetPracticeMenu() => Choices.Open("报刊亭旁 · 快手梁", new (string, Action)[]
+    private void OpenStreetPracticeMenu(Interactable target)
     {
-        ("街边对练", () => ShowDialogue("street.duel.intro", BeginStreetDuel)),
-        ("开始街区的一晚", StartEvening),
-        ("双人短练 · 范围招式", BeginStreetPair),
-        ("离开", () => {})
-    });
+        var opponentId = StoryOpponents.FromNodeId(target.Id);
+        if (opponentId.Length == 0)
+        {
+            ShowNotice(target.Caption, target.Description);
+            return;
+        }
+        var name = StoryOpponents.Name(opponentId);
+        var options = new List<(string, Action)>
+        {
+            ("街边对练 · " + name, () => ShowDialogue(StreetDuelIntroId(opponentId), () => BeginStreetDuel(opponentId)))
+        };
+        if (opponentId == StoryOpponents.Quick)
+        {
+            options.Add(("开始街区的一晚", StartEvening));
+            options.Add(("双人短练 · 范围招式", BeginStreetPair));
+        }
+        options.Add(("离开", () => {}));
+        Choices.Open("街口空地 · " + name, options);
+    }
 
     private void StartEvening()
     {
@@ -108,7 +122,7 @@ public partial class MainView
     private void BeginEveningFight(EveningFight fight)
     {
         if (evening is not { } run || run.Preview(fight.Opponent) != fight || World.SceneId != "convenience_street" ||
-            !TryStreetDuelBounds(out var bounds)) return;
+            !TryStreetDuelBounds(StoryOpponents.OpponentId(fight.Opponent), out var bounds)) return;
         BeginPractice("EveningDuel", (spar, finished) => spar.ConfigureEveningDuel(bounds, ProjectStreetDuel, fight, finished),
             () => run.Begin(fight));
     }
