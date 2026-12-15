@@ -29,6 +29,7 @@ public partial class MainView : Control
     private WorldDisplayController display=null!;private bool heardVoice,heardRing;private double noticeSeconds;
     private float noticeTop, noticeHeight;
     private CombatDemo? storySpar;
+    private string streetDuelOpponent = StoryOpponents.Quick;
     private static readonly Rect2 StreetDuelArea = new(440, 458, 220, 94);
     public override void _Ready()
     {
@@ -215,6 +216,7 @@ public partial class MainView : Control
         var session = GetNode<GameSession>("/root/GameSession");
         if (session.Snapshot.Stage != SliceStage.SliceComplete || World.SceneId != "convenience_street") return;
         if (!TryStreetDuelBounds(out var bounds)) return;
+        streetDuelOpponent = StoryOpponents.Quick;
         BeginPractice("StreetDuel", (spar, finished) => spar.ConfigureStreetDuel(bounds, ProjectStreetDuel, "a1", finished));
     }
 
@@ -283,7 +285,7 @@ public partial class MainView : Control
             var (mode, opponentId, waveId) = spar.Name.ToString() switch
             {
                 "StorySpar" => ("story_spar", StoryOpponents.Quick, "a1"),
-                "StreetDuel" => ("street_duel", StoryOpponents.Quick, "a1"),
+                "StreetDuel" => ("street_duel", streetDuelOpponent, StoryOpponents.WaveId(streetDuelOpponent)),
                 "StreetPair" => ("street_pair", StoryOpponents.Roamer, "b2"),
                 "EveningDuel" => ("evening_duel", StoryOpponents.OpponentId(spar.CurrentEveningFight!.Opponent), spar.CurrentEveningFight!.WaveId),
                 _ => ("", "", "")
@@ -308,7 +310,7 @@ public partial class MainView : Control
         session.Flow = FlowState.Field;
         if (showDialogue && spar.Name == "StreetPair") Dialogue.ShowText("双人短练", spar.StreetPairReport(), bodyLines: 3);
         else if (showDialogue && spar.Name == "EveningDuel") FinishEveningFight(spar);
-        else if (showDialogue) ShowDialogue(spar.Name == "StreetDuel" ? spar.StreetDuelFeedback : "hey.spar.end");
+        else if (showDialogue) ShowDialogue(spar.Name == "StreetDuel" ? spar.StreetDuelFeedback(streetDuelOpponent) : "hey.spar.end");
         else ShowNonBlockingNotice("对练", "对练暂时进不去，可以接着在街上走走。");
         if (spar.ProgressWarning.Length > 0) ShowNonBlockingNotice("对练", spar.ProgressWarning);
     }

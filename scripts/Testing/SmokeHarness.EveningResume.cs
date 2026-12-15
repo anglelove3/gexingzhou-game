@@ -67,9 +67,9 @@ public partial class SmokeHarness
         Require(main.IsNeighborhoodEvening && TaskText().Text.Contains("5/6") && TaskText().Text.Contains("下场借用 练习短棍"),
             "Reload must resume the evening with five slots and the borrowed stick");
 
-        // B. 观察守势手 → F5 写手动档 → F9 回到当晚
+        // B. 观察钟不动 → F5 写手动档 → F9 回到当晚
         await WalkTo(430, 455);
-        await Select("观察守势手");
+        await Select("观察钟不动");
         await Select("确认");
         KeyPress(Key.F5);
         await Frames(3);
@@ -107,10 +107,10 @@ public partial class SmokeHarness
         main = resumed!;
         Require(TaskText().Text.Contains("4/6"), "The resumed evening must still have four slots");
 
-        // D. 约战守势手 → 战斗中 F5 不写盘 → Esc 结算
+        // D. 约战钟不动 → 战斗中 F5 不写盘 → Esc 结算
         await WalkTo(550, 520);
         await Select("约战");
-        await Select("守势手");
+        await Select("钟不动");
         await Select("开始约战");
         var duel = main.GetNodeOrNull<CombatDemo>("EveningDuel");
         Require(duel?.Match is { Wave.Id: "b1", Player.Stats.Weapon.Id: "stick" }, "The guard bout must start with the borrowed stick");
@@ -136,7 +136,7 @@ public partial class SmokeHarness
         var cleared = session.Saves.Load();
         Require(cleared.Status == LoadStatus.Loaded && cleared.Snapshot!.Evening == null, "Leaving the evening must clear the saved state");
 
-        // F. 借轻拳套 → 观察两名 → 约战快拳手后 Esc → 汤店休息用掉最后一格 → 重载直接显示结算
+        // F. 借轻拳套 → 观察两名 → 约战快手梁后 Esc → 汤店休息用掉最后一格 → 重载直接显示结算
         await WalkTo(550, 520);
         await Select("开始街区的一晚");
         await WalkTo(550, 520);
@@ -144,14 +144,14 @@ public partial class SmokeHarness
         await Select("轻拳套");
         await Select("确认");
         await WalkTo(430, 455);
-        await Select("观察快拳手");
+        await Select("观察快手梁");
         await Select("确认");
         await WalkTo(430, 455);
-        await Select("观察守势手");
+        await Select("观察钟不动");
         await Select("确认");
         await WalkTo(550, 520);
         await Select("约战");
-        await Select("快拳手");
+        await Select("快手梁");
         await Select("开始约战");
         KeyPress(Key.Escape);
         await Frames(3);
@@ -176,8 +176,8 @@ public partial class SmokeHarness
         AddChild(main);
         await Frames(4);
         Require(main.Dialogue.IsOpen && SummaryText().Contains("用时 6/6") && SummaryText().Contains("借用轻拳套") &&
-            SummaryText().Contains("观察快拳手") && SummaryText().Contains("观察守势手") &&
-            SummaryText().Contains("快拳手 · 提前收手") && SummaryText().Contains("守势手 · 未约战"),
+            SummaryText().Contains("观察快手梁") && SummaryText().Contains("观察钟不动") &&
+            SummaryText().Contains("快手梁 · 提前收手") && SummaryText().Contains("钟不动 · 未约战"),
             "Reloading a completed evening must show its summary");
         await Finish(main);
         Require(!main.IsNeighborhoodEvening && session.Snapshot.Evening == null, "Closing the reloaded summary must clear the evening");

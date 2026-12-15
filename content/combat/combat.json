@@ -235,7 +235,7 @@
   "enemies": [
     {
       "id": "quick",
-      "name": "快拳手",
+      "name": "快手梁",
       "health": 72,
       "attack": 12,
       "defense": 6,
@@ -246,7 +246,7 @@
     {
       "id": "guard",
       "guardFrames": 72,
-      "name": "守势手",
+      "name": "钟不动",
       "health": 104,
       "attack": 16,
       "defense": 18,
@@ -256,7 +256,7 @@
     },
     {
       "id": "roamer",
-      "name": "游走手",
+      "name": "泥鳅",
       "health": 82,
       "attack": 14,
       "defense": 8,
@@ -266,7 +266,7 @@
     },
     {
       "id": "leader",
-      "name": "领队",
+      "name": "周哥",
       "health": 240,
       "attack": 24,
       "defense": 22,

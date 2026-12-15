@@ -52,7 +52,7 @@ public partial class SmokeHarness
             Require(demo.Screen == "fight" && demo.Match?.Wave.Footwork == true, "First wave must open footwork through normal Start");
             var match = demo.Match!;
             var opponent = match.Enemies.Single();
-            Require(opponent.Name == "快拳手", "First wave opponent changed");
+            Require(opponent.Name == "快手梁", "First wave opponent changed");
             if (!sweep)
             {
                 await Frames(3);

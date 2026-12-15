@@ -44,6 +44,12 @@ public static class StoryBoutChecks
             Check.Equal(StoryOpponents.Quick, StoryOpponents.OpponentId(EveningOpponent.Quick));
             Check.Equal(StoryOpponents.Guard, StoryOpponents.OpponentId(EveningOpponent.Guard));
         }));
+        tests.Add(("StoryBout", "EnemyNamesMatchStoryOpponents", () =>
+        {
+            var catalog = CombatChecks.Catalog();
+            foreach (var enemy in catalog.Enemies)
+                Check.True(enemy.Name == StoryOpponents.Name(enemy.Id), enemy.Id + " 的配置名应与外号一致");
+        }));
         tests.Add(("StoryBout", "PolicyAcceptsSequentialBouts", () =>
         {
             Check.True(StoryBoutPolicy.Validate(Completed(

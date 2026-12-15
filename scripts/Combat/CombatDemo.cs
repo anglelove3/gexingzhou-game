@@ -43,15 +43,21 @@ public partial class CombatDemo : Control
             + $"踏地震步 · 命中 {stats.GroundStomp?.Hits ?? 0} · 伤害 {stats.GroundStomp?.Damage ?? 0}\n"
             + $"推掌开路 · 命中 {stats.OpeningPalms?.Hits ?? 0} · 伤害 {stats.OpeningPalms?.Damage ?? 0}";
     }
-    public string StreetDuelFeedback => Match!.Result switch
+    public string StreetDuelFeedback(string opponentId)
     {
-        _ when streetDuelCounterHit => "street.duel.counter",
-        CombatResult.Running => "street.duel.exit",
-        _ when streetDuelSweepHit => "street.duel.sweep",
-        _ when Match.Statistics.Blocks > 0 => "street.duel.block",
-        CombatResult.Won => "street.duel.win",
-        _ => "street.duel.loss"
-    };
+        if (opponentId == StoryOpponents.Quick)
+            return Match!.Result switch
+            {
+                _ when streetDuelCounterHit => "street.duel.counter",
+                CombatResult.Running => "street.duel.exit",
+                _ when streetDuelSweepHit => "street.duel.sweep",
+                _ when Match.Statistics.Blocks > 0 => "street.duel.block",
+                CombatResult.Won => "street.duel.win",
+                _ => "street.duel.loss"
+            };
+        var suffix = Match!.Result switch { CombatResult.Running => "exit", CombatResult.Won => "win", _ => "loss" };
+        return $"street.duel.{opponentId}.{suffix}";
+    }
     private readonly HashSet<Key> held = new(), suppressed = new();
     private CombatInput pendingInput;
     private const string Prep = "Prepare/Panel/Scroll/Content/";

@@ -9,7 +9,7 @@ public partial class MainView
     private bool eveningSummaryOpen;
     public bool IsNeighborhoodEvening => evening != null;
 
-    private void OpenStreetPracticeMenu() => Choices.Open("报刊亭旁 · 快拳手", new (string, Action)[]
+    private void OpenStreetPracticeMenu() => Choices.Open("报刊亭旁 · 快手梁", new (string, Action)[]
     {
         ("街边对练", () => ShowDialogue("street.duel.intro", BeginStreetDuel)),
         ("开始街区的一晚", StartEvening),
@@ -334,7 +334,7 @@ public partial class MainView
         return true;
     }
 
-    private static string OpponentName(EveningOpponent opponent) => opponent == EveningOpponent.Quick ? "快拳手" : "守势手";
+    private static string OpponentName(EveningOpponent opponent) => StoryOpponents.Name(StoryOpponents.OpponentId(opponent));
     private static string WeaponName(EveningWeapon weapon) => weapon switch { EveningWeapon.Gloves => "轻拳套", EveningWeapon.Stick => "练习短棍", _ => "旧护手" };
     private static string ResultName(CombatResult result) => result switch { CombatResult.Won => "胜利", CombatResult.Lost => "落败", _ => "提前收手" };
     private static string OpponentTip(EveningOpponent opponent) => opponent == EveningOpponent.Quick

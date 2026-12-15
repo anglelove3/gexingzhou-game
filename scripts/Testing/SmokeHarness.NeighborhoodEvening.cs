@@ -72,7 +72,7 @@ public partial class SmokeHarness
             "F5 must write the running evening into the manual slot");
 
         await WalkTo(430, 455);
-        await Select("观察守势手");
+        await Select("观察钟不动");
         RequireVisibleText(choiceTitle, "一次临场提示");
         await Select("确认");
         Require(task.Text.Contains("5/6"), "Observation cost must be paid once");
@@ -84,13 +84,13 @@ public partial class SmokeHarness
         Require(task.Text.Contains("4/6"), "Borrowing must spend one slot");
         await WalkTo(550, 520);
         await Select("约战");
-        await Select("守势手");
+        await Select("钟不动");
         KeyPress(Key.Escape);
         await Frames(3);
         Require(task.Text.Contains("4/6"), "Cancel at the bout preview must keep all time");
         await WalkTo(550, 520);
         await Select("约战");
-        await Select("守势手");
+        await Select("钟不动");
         Require(!notice.Visible, "An evening notice must not cover the active choice");
         RequireVisibleText(choiceTitle, "约战后剩余 2 格");
         await Capture("evening-fight-preview");
@@ -111,7 +111,7 @@ public partial class SmokeHarness
         RequireVisibleText(notice, "下场开局耐力 70/100");
 
         await WalkTo(430, 455);
-        await Select("观察快拳手");
+        await Select("观察快手梁");
         Require(main.Choices.GetNode<Label>("Panel/Content/Title").Text.Contains("无法再约战"),
             "Spending a slot with a bout remaining must warn the player");
         KeyPress(Key.Escape);
@@ -120,7 +120,7 @@ public partial class SmokeHarness
 
         await WalkTo(550, 520);
         await Select("约战");
-        await Select("快拳手");
+        await Select("快手梁");
         await Select("开始约战");
         var quick = main.GetNodeOrNull<CombatDemo>("EveningDuel");
         Require(quick?.Match is { Wave.Id: "a1", Player.Stats.Weapon.Id: "wraps" } && quick.Match.Player.Stamina < 75,
@@ -142,9 +142,9 @@ public partial class SmokeHarness
         KeyPress(Key.Escape);
         await Frames(3);
         var end = main.Dialogue.GetNode<Label>("Panel/Content/Body/Text");
-        Require(main.Dialogue.IsOpen && end.Text.Contains("提前收手") && end.Text.Contains("守势手") && end.Text.Contains("快拳手"),
+        Require(main.Dialogue.IsOpen && end.Text.Contains("提前收手") && end.Text.Contains("钟不动") && end.Text.Contains("快手梁"),
             "Both results must be present when time runs out");
-        Require(end.Text.StartsWith("快拳手：「刚才那记还拳", StringComparison.Ordinal),
+        Require(end.Text.StartsWith("快手梁：「刚才那记还拳", StringComparison.Ordinal),
             "A valid closing counter must lead the summary even after choosing to stop");
         await Capture("evening-summary");
         await Finish(main);
@@ -155,11 +155,11 @@ public partial class SmokeHarness
         await Select("开始街区的一晚");
         Require(task.Text.Contains("6/6") && task.Text.Contains("疲劳 0"), "Starting again must clear last evening");
         await WalkTo(430, 455);
-        await Select("观察快拳手");
+        await Select("观察快手梁");
         await Select("确认");
         await WalkTo(550, 520);
         await Select("约战");
-        await Select("快拳手");
+        await Select("快手梁");
         await Select("开始约战");
         var observedQuick = main.GetNode<CombatDemo>("EveningDuel");
         await WaitUntil(() => observedQuick.GetNode<Label>("Hud/Wave").Text.Contains("观察提示"), "evening quick cue");
@@ -184,7 +184,7 @@ public partial class SmokeHarness
         Require(main.World.Player.Position.X > 1400, "Returning from the soup shop must land at the nearby end of the street");
         await WalkTo(550, 520);
         await Select("约战");
-        await Select("守势手");
+        await Select("钟不动");
         await Select("开始约战");
         var rested = main.GetNodeOrNull<CombatDemo>("EveningDuel");
         Require(rested?.Match is { Wave.Id: "b1" } && rested.Match.Player.Stamina is >= 90 and < 93,
@@ -203,7 +203,7 @@ public partial class SmokeHarness
         await WaitUntil(() => main.Dialogue.IsOpen, "evening loss settlement");
         Require(end.Text.Contains("汤店休息") && end.Text.Contains("开局耐力 90") && end.Text.Contains("胜利") && end.Text.Contains("落败"),
             "Rest benefits and both resolved results must be visible in the summary");
-        Require(end.Text.StartsWith("守势手：「那下蓄力", StringComparison.Ordinal),
+        Require(end.Text.StartsWith("钟不动：「那下蓄力", StringComparison.Ordinal),
             "A genuine charged hit must lead the summary without replacing the loss result");
         await Capture("evening-charged-summary");
         KeyPress(Key.Escape);
@@ -217,19 +217,19 @@ public partial class SmokeHarness
         await Select("结束当晚");
         await Select("结束并结算");
         Require(end.Text.StartsWith("葛行舟：", StringComparison.Ordinal) &&
-            end.Text.Contains("快拳手 · 未约战") && end.Text.Contains("守势手 · 未约战"),
+            end.Text.Contains("快手梁 · 未约战") && end.Text.Contains("钟不动 · 未约战"),
             "An early summary must identify both unplayed matchups");
         await Finish(main);
         await WalkTo(550, 520);
         await Select("开始街区的一晚");
         await WalkTo(550, 520);
         await Select("约战");
-        await Select("快拳手");
+        await Select("快手梁");
         await Select("开始约战");
         KeyPress(Key.Escape);
         await Frames(3);
         await WalkTo(430, 455);
-        await Select("观察守势手");
+        await Select("观察钟不动");
         await Select("确认");
         await WalkTo(550, 520);
         await Select("借用武器");
@@ -246,7 +246,7 @@ public partial class SmokeHarness
         await Capture("evening-rest-no-next-bout");
         await Select("确认");
         Require(main.Dialogue.IsOpen && end.Text.Contains("用时 5/6") && end.Text.Contains("借用轻拳套") &&
-            end.Text.Contains("快拳手 · 提前收手") && end.Text.Contains("守势手 · 未约战"),
+            end.Text.Contains("快手梁 · 提前收手") && end.Text.Contains("钟不动 · 未约战"),
             "The last-slot rest must settle and report its spent time and unused bout");
         await Finish(main);
         var autoSave = System.IO.Directory.GetFiles(directory, "save.json").Single();
