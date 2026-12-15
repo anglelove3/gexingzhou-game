@@ -99,7 +99,7 @@ public partial class CombatDemo : Control
         eveningMetrics!.ObserveStep();
         if (eveningFight is not { Observed: true } fight || eveningCueUntil >= 0) return;
         var opponent = match.Enemies[0].Id;
-        if (fight.Opponent == EveningOpponent.Quick
+        if (fight.Opponent != EveningOpponent.Guard
             ? match.Events.Any(e => e.Kind == "warning" && e.SourceId == opponent)
             : match.Events.Any(e => e.Kind == "block" && e.SourceId == match.Player.Id && e.TargetId == opponent))
             eveningCueUntil = match.TickCount + 150;
@@ -645,9 +645,21 @@ public partial class CombatDemo : Control
         var waveHint = GetNode<Label>("Hud/Wave");
         if (streetDuelBounds.HasValue)
         {
-            var cue = eveningFight?.Opponent == EveningOpponent.Guard ? "留意守势与距离。" : "看清起手，再还拳。";
+            var cue = eveningFight?.Opponent switch
+            {
+                EveningOpponent.Guard => "留意守势与距离。",
+                EveningOpponent.Roamer => "留意他绕到侧面。",
+                EveningOpponent.Leader => "留意他身后的快手梁。",
+                _ => "看清起手，再还拳。"
+            };
             if (Match.TickCount < eveningCueUntil)
-                cue = eveningFight!.Opponent == EveningOpponent.Quick ? "观察提示 · 起手时先准备格挡" : "观察提示 · U 蓄力破防或绕侧";
+                cue = eveningFight!.Opponent switch
+                {
+                    EveningOpponent.Quick => "观察提示 · 起手时先准备格挡",
+                    EveningOpponent.Guard => "观察提示 · U 蓄力破防或绕侧",
+                    EveningOpponent.Roamer => "观察提示 · 他绕侧时先拉开距离",
+                    _ => "观察提示 · 先解决跟班再打领队"
+                };
             if (focused && StreetCounterAvailable())
                 cue = p.State == CombatState.Guard ? "松开 L，按 J 还拳" : "按 J 还拳";
             if (streetPair) cue = "Q 回身横扫 · E 踏地震步 · R 推掌开路";

@@ -13,12 +13,16 @@ public static class StoryOpponents
     {
         EveningOpponent.Quick => Quick,
         EveningOpponent.Guard => Guard,
+        EveningOpponent.Roamer => Roamer,
+        EveningOpponent.Leader => Leader,
         _ => throw new ArgumentException("未知当晚对手 " + opponent)
     };
     public static EveningOpponent ToEveningOpponent(string id) => id switch
     {
         Quick => EveningOpponent.Quick,
         Guard => EveningOpponent.Guard,
+        Roamer => EveningOpponent.Roamer,
+        Leader => EveningOpponent.Leader,
         _ => throw new ArgumentException("未知当晚对手 " + id)
     };
 }

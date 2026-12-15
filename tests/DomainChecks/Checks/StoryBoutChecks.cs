@@ -43,6 +43,14 @@ public static class StoryBoutChecks
             Check.True(!StoryOpponents.IsDuel("story_spar") && !StoryOpponents.IsDuel("street_pair"));
             Check.Equal(StoryOpponents.Quick, StoryOpponents.OpponentId(EveningOpponent.Quick));
             Check.Equal(StoryOpponents.Guard, StoryOpponents.OpponentId(EveningOpponent.Guard));
+            Check.Equal(StoryOpponents.Roamer, StoryOpponents.OpponentId(EveningOpponent.Roamer));
+            Check.Equal(StoryOpponents.Leader, StoryOpponents.OpponentId(EveningOpponent.Leader));
+            Check.Equal(EveningOpponent.Quick, StoryOpponents.ToEveningOpponent(StoryOpponents.Quick));
+            Check.Equal(EveningOpponent.Guard, StoryOpponents.ToEveningOpponent(StoryOpponents.Guard));
+            Check.Equal(EveningOpponent.Roamer, StoryOpponents.ToEveningOpponent(StoryOpponents.Roamer));
+            Check.Equal(EveningOpponent.Leader, StoryOpponents.ToEveningOpponent(StoryOpponents.Leader));
+            Check.Equal("b2", new EveningFight(EveningOpponent.Roamer, EveningWeapon.Wraps, 0, false).WaveId);
+            Check.Equal("c2", new EveningFight(EveningOpponent.Leader, EveningWeapon.Wraps, 0, false).WaveId);
         }));
         tests.Add(("StoryBout", "EnemyNamesMatchStoryOpponents", () =>
         {

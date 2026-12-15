@@ -6,9 +6,11 @@ public partial class SmokeHarness
 {
     private const string JournalText="Panel/Content/BodyScroll/Body/Text";
     private const string JournalEmpty="Panel/Content/BodyScroll/Body/Empty";
-    private static WorldSnapshot JournalCompletedSnapshot(GameSettings options)=>new(){SchemaVersion=5,ContentVersion="vs01-0.5",Settings=options.Normalize(),Stage=SliceStage.SliceComplete,SceneId="soup_shop",PlayerPosition=new(400,430),MemoryOrdinal=1,Bouts=Array.Empty<StoryBout>(),
+    private static WorldSnapshot JournalCompletedSnapshot(GameSettings options, params StoryBout[] bouts)=>new(){SchemaVersion=5,ContentVersion="vs01-0.5",Settings=options.Normalize(),Stage=SliceStage.SliceComplete,SceneId="soup_shop",PlayerPosition=new(400,430),MemoryOrdinal=1,Bouts=bouts,
         MemoryState=new(){PushedCoinIds=new(){"c1","c2","c3","c4"},PushedTotal=5,FoodChoice=FoodChoice.Take,Completed=true},
         CompletedActions=new(){"invitation.meeting_complete:invitation-1","candy.hey.delivered:hey-1","soup.meet:soup-seat-1","memory.return:soup-1","memory.food.resolve:soup-1","soup.payment:soup-payment-1","slice.complete:slice-1"},ReturnContext=new("soup_shop",new(400,430),"soup.return",true)};
+    private static StoryBout SeededQuickWin()=>new(){Id="bout-1",Mode="street_duel",OpponentId=StoryOpponents.Quick,WaveId="a1",WeaponId="wraps",
+        Result=CombatResult.Won,Seconds=12.5,Health=80,Attacks=7,Hits=5};
     private static string SnapshotJson(WorldSnapshot snapshot)=>JsonSerializer.Serialize(snapshot,new JsonSerializerOptions{PropertyNamingPolicy=JsonNamingPolicy.SnakeCaseLower,Converters={new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower,false)}});
     private static string JournalFiles(string directory)
     {

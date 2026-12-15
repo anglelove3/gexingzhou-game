@@ -8,7 +8,7 @@ public partial class SmokeHarness
         var session = GetNode<GameSession>("/root/GameSession");
         session.SetOptions(session.Options with { TextSpeed = 0, ReducedMotion = true }, false);
         session.NewGame();
-        Require(session.Restore(JournalCompletedSnapshot(session.Options) with
+        Require(session.Restore(JournalCompletedSnapshot(session.Options, SeededQuickWin()) with
         {
             SceneId = "convenience_street", PlayerPosition = new(550, 520)
         }).Success, "Could not initialize a completed story");

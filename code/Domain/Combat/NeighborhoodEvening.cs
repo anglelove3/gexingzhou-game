@@ -1,11 +1,11 @@
 namespace GeXingzhou.Domain;
 
-public enum EveningOpponent { Quick, Guard }
+public enum EveningOpponent { Quick, Guard, Roamer, Leader }
 public enum EveningWeapon { Wraps, Gloves, Stick }
 
 public sealed record EveningFight(EveningOpponent Opponent, EveningWeapon Weapon, int Fatigue, bool Observed)
 {
-    public string WaveId => Opponent == EveningOpponent.Quick ? "a1" : "b1";
+    public string WaveId => StoryOpponents.WaveId(StoryOpponents.OpponentId(Opponent));
     public string WeaponId => Weapon switch { EveningWeapon.Gloves => "gloves", EveningWeapon.Stick => "stick", _ => "wraps" };
     public double OpeningStamina(CombatStats stats) => Math.Max(1, stats.Stamina - Fatigue);
 }

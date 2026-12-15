@@ -63,7 +63,7 @@ public static class NeighborhoodEveningChecks
         }));
         tests.Add(("NeighborhoodEvening", "UnspendableTimeAndRepeat", () =>
         {
-            var evening = new NeighborhoodEvening(Enum.GetValues<EveningOpponent>());
+            var evening = new NeighborhoodEvening(new[] { EveningOpponent.Quick, EveningOpponent.Guard });
             var first = evening.Preview(EveningOpponent.Quick)!;
             Check.True(evening.Begin(first));
             Check.True(evening.Settle(new EveningFightRecord(first, CombatResult.Running, .5, 100, 100, null, 100, 0)));
@@ -83,7 +83,7 @@ public static class NeighborhoodEveningChecks
             Check.Equal(0, restored.Fatigue);
             Check.True(!restored.Rested && restored.Borrowed == null && restored.NextWeapon == null, "新的一晚不应带借用或休息");
             Check.Equal(0, restored.Fights.Count);
-            Check.Equal(2, restored.Opponents.Count);
+            Check.Equal(4, restored.Opponents.Count);
             Check.True(!restored.IsComplete, "新的一晚不应直接结算");
             Check.True(restored.Preview(EveningOpponent.Quick) is { Weapon: EveningWeapon.Wraps, Observed: false }, "新的一晚应能约战快拳手");
         }));
@@ -114,8 +114,8 @@ public static class NeighborhoodEveningChecks
         tests.Add(("NeighborhoodEvening", "TwoFightsKeepPreparationOpen", () =>
         {
             Check.Equal(3, NeighborhoodEvening.MaxFights);
-            var evening = new NeighborhoodEvening(Enum.GetValues<EveningOpponent>());
-            foreach (var opponent in Enum.GetValues<EveningOpponent>())
+            var evening = new NeighborhoodEvening(new[] { EveningOpponent.Quick, EveningOpponent.Guard });
+            foreach (var opponent in new[] { EveningOpponent.Quick, EveningOpponent.Guard })
             {
                 var fight = evening.Preview(opponent)!;
                 Check.True(evening.Begin(fight));
@@ -158,7 +158,7 @@ public static class NeighborhoodEveningChecks
             Check.Equal(origin, state.Origin);
             Check.Equal(3, state.TimeRemaining);
             Check.Equal(30, state.Fatigue);
-            Check.Equal(2, state.Opponents.Count);
+            Check.Equal(4, state.Opponents.Count);
             Check.Equal(1, state.Fights.Count);
             Check.Equal(CombatResult.Running, state.Fights[0].Result);
             Check.True(state.Fights[0].CounterHit && state.Fights[0].Hits == 2 && state.Fights[0].Attacks == 3, "约战数值应原样读回");
@@ -168,6 +168,20 @@ public static class NeighborhoodEveningChecks
                 restored.CanObserve(EveningOpponent.Guard) == evening.CanObserve(EveningOpponent.Guard) &&
                 !restored.CanObserve(EveningOpponent.Quick) && !restored.CanObserve(EveningOpponent.Guard),
                 "读回后可观察项应与原实例一致：已观察的快拳手与已约战的守势手都不能再观察");
+        }));
+        tests.Add(("NeighborhoodEvening", "FourOpponentPoolStopsAtMaxFights", () =>
+        {
+            var evening = new NeighborhoodEvening(Enum.GetValues<EveningOpponent>());
+            Check.Equal(4, evening.Opponents.Count);
+            foreach (var opponent in new[] { EveningOpponent.Quick, EveningOpponent.Guard, EveningOpponent.Roamer })
+            {
+                var fight = evening.Preview(opponent)!;
+                Check.True(evening.Begin(fight));
+                Check.True(evening.Settle(new EveningFightRecord(fight, CombatResult.Won, 2, 60, 100, null, 70, 0)));
+            }
+            Check.Equal(0, evening.TimeRemaining);
+            Check.True(evening.Preview(EveningOpponent.Leader) == null, "时间用完后不应再约第四名");
+            Check.True(evening.IsComplete, "打满三场应结算");
         }));
     }
 }

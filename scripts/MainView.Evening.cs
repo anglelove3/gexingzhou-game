@@ -42,8 +42,9 @@ public partial class MainView
             ShowNonBlockingNotice("街区的一晚", ex.Message);
             return;
         }
+        var unlocked = StoryUnlockPolicy.Unlocked(GetNode<GameSession>("/root/GameSession").Snapshot).Select(StoryOpponents.ToEveningOpponent);
         eveningOrigin = SafeSavePosition;
-        evening = new NeighborhoodEvening(Enum.GetValues<EveningOpponent>());
+        evening = new NeighborhoodEvening(unlocked);
         var saved = PersistEvening();
         var intro = $"时间 {NeighborhoodEvening.TimeBudget} 格，每场约战 {NeighborhoodEvening.DuelCost} 格。"
             + $"若打两场，可用 {NeighborhoodEvening.TimeBudget - 2 * NeighborhoodEvening.DuelCost} 格做准备。";
@@ -163,12 +164,25 @@ public partial class MainView
     private void OpenEveningBorrow()
     {
         var run = evening!;
+        var owned = OwnedEveningWeapons();
         Choices.Open("借一件武器给下一场用。\n轻拳套出手快，练习短棍擅长距离与破防。", new (string, Action)[]
         {
-            ("轻拳套", () => ConfirmEveningPreparation("借用轻拳套 · 仅下一场生效", () => run.Borrow(EveningWeapon.Gloves), OpenEveningBorrow)),
-            ("练习短棍", () => ConfirmEveningPreparation("借用练习短棍 · 仅下一场生效", () => run.Borrow(EveningWeapon.Stick), OpenEveningBorrow)),
+            ("轻拳套" + (owned.Contains(EveningWeapon.Gloves) ? "（你已经有一件，借用只管这一场）" : ""),
+                () => ConfirmEveningPreparation("借用轻拳套 · 仅下一场生效", () => run.Borrow(EveningWeapon.Gloves), OpenEveningBorrow)),
+            ("练习短棍" + (owned.Contains(EveningWeapon.Stick) ? "（你已经有一件，借用只管这一场）" : ""),
+                () => ConfirmEveningPreparation("借用练习短棍 · 仅下一场生效", () => run.Borrow(EveningWeapon.Stick), OpenEveningBorrow)),
             ("返回", OpenEveningHub)
         });
+    }
+
+    private HashSet<EveningWeapon> OwnedEveningWeapons()
+    {
+        var owned = new HashSet<EveningWeapon>();
+        var progress = GetNode<GameSession>("/root/GameSession").LoadCombatProgress();
+        if (progress == null) return owned;
+        if (progress.Owned.Contains("gloves")) owned.Add(EveningWeapon.Gloves);
+        if (progress.Owned.Contains("stick")) owned.Add(EveningWeapon.Stick);
+        return owned;
     }
 
     private void OpenEveningRest()
@@ -351,8 +365,13 @@ public partial class MainView
     private static string OpponentName(EveningOpponent opponent) => StoryOpponents.Name(StoryOpponents.OpponentId(opponent));
     private static string WeaponName(EveningWeapon weapon) => weapon switch { EveningWeapon.Gloves => "轻拳套", EveningWeapon.Stick => "练习短棍", _ => "旧护手" };
     private static string ResultName(CombatResult result) => result switch { CombatResult.Won => "胜利", CombatResult.Lost => "落败", _ => "提前收手" };
-    private static string OpponentTip(EveningOpponent opponent) => opponent == EveningOpponent.Quick
-        ? "看见起手先格挡，收招时近身还拳。" : "正面守势出现后可用 U 蓄力破防，或从侧面绕入。";
+    private static string OpponentTip(EveningOpponent opponent) => opponent switch
+    {
+        EveningOpponent.Quick => "看见起手先格挡，收招时近身还拳。",
+        EveningOpponent.Guard => "正面守势出现后可用 U 蓄力破防，或从侧面绕入。",
+        EveningOpponent.Roamer => "他会绕到侧面，等他停步再出拳；别让他和同伴合围。",
+        _ => "两次有效重击才会倒地，留足耐力再出手。"
+    };
 
     private static EveningFight? NextEveningFight(NeighborhoodEvening run)
     {

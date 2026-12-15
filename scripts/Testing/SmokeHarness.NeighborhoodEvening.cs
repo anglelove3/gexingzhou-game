@@ -9,7 +9,7 @@ public partial class SmokeHarness
         session.SetOptions(session.Options with { TextSpeed = 0, ReducedMotion = true,
             SubtitleSize = OS.GetCmdlineUserArgs().Contains("--combat-font=32") ? 32 : session.Options.SubtitleSize }, false);
         session.NewGame();
-        Require(session.Restore(JournalCompletedSnapshot(session.Options) with
+        Require(session.Restore(JournalCompletedSnapshot(session.Options, SeededQuickWin()) with
         {
             SceneId = "convenience_street", PlayerPosition = new(550, 520)
         }).Success, "Could not initialize a completed story");
@@ -256,13 +256,13 @@ public partial class SmokeHarness
                 Require(System.IO.File.Exists(entry.Key) && entry.Value.SequenceEqual(System.IO.File.ReadAllBytes(entry.Key)),
                     "Evening changed an existing story save: " + entry.Key);
         var bouts = session.Snapshot.Bouts!;
-        Require(bouts.Count == 5 && bouts.All(b => b.Mode == "evening_duel"), "Evening must record five evening duels");
+        Require(bouts.Count == 6 && bouts.Skip(1).All(b => b.Mode == "evening_duel"), "Evening must record five evening duels");
         Require(bouts.All(b => b.WaveId == StoryOpponents.WaveId(b.OpponentId) && b.WeaponId is "wraps" or "gloves" or "stick"),
             "Evening bout opponent or weapon wrong");
-        Require(bouts.Count(b => b.Result == CombatResult.Won) == 1 && bouts.Count(b => b.Result == CombatResult.Lost) == 1 &&
+        Require(bouts.Count(b => b.Result == CombatResult.Won) == 2 && bouts.Count(b => b.Result == CombatResult.Lost) == 1 &&
             bouts.Count(b => b.Result == CombatResult.Running) == 3, "Evening bout results wrong");
-        Require(bouts[0].WeaponId == "stick" && bouts[3].ChargedHit, "Borrowed stick and charged hit must be recorded");
-        Require(session.Saves.Load().Snapshot!.Bouts!.Count == 5, "Evening bouts must be persisted");
+        Require(bouts[1].WeaponId == "stick" && bouts[4].ChargedHit, "Borrowed stick and charged hit must be recorded");
+        Require(session.Saves.Load().Snapshot!.Bouts!.Count == 6, "Evening bouts must be persisted");
         Require(session.Snapshot.Stage == SliceStage.SliceComplete, "Evening changed the main story stage");
         main.Free();
         await Frames(2);
