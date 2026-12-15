@@ -215,7 +215,7 @@ public partial class MainView : Control
         var session = GetNode<GameSession>("/root/GameSession");
         if (session.Snapshot.Stage != SliceStage.SliceComplete || World.SceneId != "convenience_street") return;
         if (!TryStreetDuelBounds(out var bounds)) return;
-        BeginPractice("StreetDuel", (spar, finished) => spar.ConfigureStreetDuel(bounds, ProjectStreetDuel, finished));
+        BeginPractice("StreetDuel", (spar, finished) => spar.ConfigureStreetDuel(bounds, ProjectStreetDuel, "a1", finished));
     }
 
     private void BeginStreetPair()

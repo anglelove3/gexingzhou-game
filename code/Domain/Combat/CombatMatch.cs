@@ -73,16 +73,22 @@ public sealed class CombatMatch
         return catalog.Wave(waveId);
     }
 
-    public static CombatMatch CreateEvening(CombatCatalog catalog, EveningFight fight, CombatBounds? movementBounds = null)
+    public static CombatMatch CreateStory(CombatCatalog catalog, CombatProgress progress, string waveId, CombatBounds? movementBounds = null)
     {
-        var stats = catalog.EveningStats(fight);
+        if (progress.Validate(catalog) is { } error) throw new ArgumentException(error);
+        return new(catalog, catalog.Wave(waveId), catalog.Stats(progress), null, null, movementBounds);
+    }
+
+    public static CombatMatch CreateEvening(CombatCatalog catalog, EveningFight fight, CombatProgress progress, CombatBounds? movementBounds = null)
+    {
+        var stats = catalog.EveningStats(fight, progress);
         return new(catalog, catalog.Wave(fight.WaveId), stats, null, null, movementBounds, fight.OpeningStamina(stats));
     }
 
-    public static CombatMatch CreateStreetPair(CombatCatalog catalog, CombatBounds bounds, int? randomSeed = null)
+    public static CombatMatch CreateStreetPair(CombatCatalog catalog, CombatBounds bounds, CombatProgress progress, int? randomSeed = null)
     {
         var wave = catalog.Wave("b2") with { AdditionalAreaSkills = true };
-        var match = new CombatMatch(catalog, wave, catalog.Stats(CombatProgress.New(catalog)), null, randomSeed, bounds);
+        var match = new CombatMatch(catalog, wave, catalog.Stats(progress), null, randomSeed, bounds);
         var mid = (bounds.Top + bounds.Bottom) / 2;
         match.Player.X = bounds.Left + 64;
         match.Player.Y = mid;

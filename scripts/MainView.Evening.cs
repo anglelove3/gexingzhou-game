@@ -349,7 +349,9 @@ public partial class MainView
 
     private string OpeningStaminaText(EveningFight fight)
     {
-        var stats = eveningCatalog!.EveningStats(fight);
+        var session = GetNode<GameSession>("/root/GameSession");
+        var progress = session.LoadCombatProgress() ?? CombatProgress.New(eveningCatalog!);
+        var stats = eveningCatalog!.EveningStats(fight, progress);
         return $"{fight.OpeningStamina(stats):0}/{stats.Stamina}";
     }
 

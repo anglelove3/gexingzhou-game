@@ -9,12 +9,13 @@ public static class NeighborhoodEveningChecks
         tests.Add(("NeighborhoodEvening", "BothOrdersAndRestBudget", () =>
         {
             var catalog = CombatChecks.Catalog();
+            var progress = CombatProgress.New(catalog);
             foreach (var first in Enum.GetValues<EveningOpponent>())
             {
                 var second = first == EveningOpponent.Quick ? EveningOpponent.Guard : EveningOpponent.Quick;
                 var evening = new NeighborhoodEvening(Enum.GetValues<EveningOpponent>());
                 var initial = evening.Preview(first)!;
-                var match = CombatMatch.CreateEvening(catalog, initial);
+                var match = CombatMatch.CreateEvening(catalog, initial, progress);
                 Check.Equal(100d, match.Player.Stamina);
                 Check.Equal(6, evening.TimeRemaining);
                 Check.True(evening.Begin(initial));
@@ -22,10 +23,10 @@ public static class NeighborhoodEveningChecks
                 Check.True(evening.Settle(new EveningFightRecord(initial, CombatResult.Lost, 1, 0, 100, null, 60, 0)));
                 Check.True(!evening.Settle(new EveningFightRecord(initial, CombatResult.Lost, 1, 0, 100, null, 60, 0)));
                 Check.Equal(30, evening.Fatigue);
-                Check.Equal(70d, CombatMatch.CreateEvening(catalog, evening.Preview(second)!).Player.Stamina);
+                Check.Equal(70d, CombatMatch.CreateEvening(catalog, evening.Preview(second)!, progress).Player.Stamina);
                 Check.True(evening.Rest());
                 Check.True(!evening.Rest());
-                Check.Equal(90d, CombatMatch.CreateEvening(catalog, evening.Preview(second)!).Player.Stamina);
+                Check.Equal(90d, CombatMatch.CreateEvening(catalog, evening.Preview(second)!, progress).Player.Stamina);
                 Check.Equal(3, evening.TimeRemaining);
                 Check.True(evening.Preview(first) == null);
             }
@@ -33,6 +34,7 @@ public static class NeighborhoodEveningChecks
         tests.Add(("NeighborhoodEvening", "BorrowObservationAndStalePreview", () =>
         {
             var catalog = CombatChecks.Catalog();
+            var progress = CombatProgress.New(catalog);
             var evening = new NeighborhoodEvening(Enum.GetValues<EveningOpponent>());
             Check.True(!evening.Rest());
             Check.Equal(6, evening.TimeRemaining);
@@ -44,7 +46,7 @@ public static class NeighborhoodEveningChecks
             Check.True(!evening.Begin(stale));
             var prepared = evening.Preview(EveningOpponent.Guard)!;
             Check.True(prepared.Observed);
-            var match = CombatMatch.CreateEvening(catalog, prepared);
+            var match = CombatMatch.CreateEvening(catalog, prepared, progress);
             Check.Equal("guard", match.Enemies.Single().Enemy!.Id);
             Check.Equal("stick", match.Player.Stats.Weapon.Id);
             Check.True(evening.Begin(prepared));

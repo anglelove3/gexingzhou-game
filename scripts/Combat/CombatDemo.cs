@@ -23,6 +23,7 @@ public partial class CombatDemo : Control
     private Vector2 storySparOrigin;
     private int storySparRemaining;
     private CombatBounds? streetDuelBounds;
+    private string storyWaveId = "a1";
     private bool streetPair;
     private Func<(Vector2 Origin, Vector2 Scale)>? streetProjection;
     private bool streetDuelSweepHit;
@@ -67,22 +68,23 @@ public partial class CombatDemo : Control
         storySparFinished = finished;
     }
 
-    public void ConfigureStreetDuel(CombatBounds bounds, Func<(Vector2 Origin, Vector2 Scale)> projection, Action finished)
+    public void ConfigureStreetDuel(CombatBounds bounds, Func<(Vector2 Origin, Vector2 Scale)> projection, string waveId, Action finished)
     {
         streetDuelBounds = bounds;
         streetProjection = projection;
+        storyWaveId = waveId;
         storySparFinished = finished;
     }
 
     public void ConfigureEveningDuel(CombatBounds bounds, Func<(Vector2 Origin, Vector2 Scale)> projection, EveningFight fight, Action finished)
     {
-        ConfigureStreetDuel(bounds, projection, finished);
+        ConfigureStreetDuel(bounds, projection, fight.WaveId, finished);
         eveningFight = fight;
     }
 
     public void ConfigureStreetPair(CombatBounds bounds, Func<(Vector2 Origin, Vector2 Scale)> projection, Action finished)
     {
-        ConfigureStreetDuel(bounds, projection, finished);
+        ConfigureStreetDuel(bounds, projection, "b2", finished);
         streetPair = true;
     }
 
@@ -150,27 +152,31 @@ public partial class CombatDemo : Control
         Progress = session.LoadCombatProgress() ?? CombatProgress.New(Catalog);
         ProgressWarning = session.CombatProgressWarning;
         attemptProgress = Progress;
-        Match = streetPair ? CombatMatch.CreateStreetPair(Catalog, streetDuelBounds!.Value) :
-            eveningFight is { } fight ? CombatMatch.CreateEvening(Catalog, fight, streetDuelBounds) :
-            new(Catalog, Progress, "a1", movementBounds: streetDuelBounds);
+        Match = streetPair ? CombatMatch.CreateStreetPair(Catalog, streetDuelBounds!.Value, Progress) :
+            eveningFight is { } fight ? CombatMatch.CreateEvening(Catalog, fight, Progress, streetDuelBounds) :
+            CombatMatch.CreateStory(Catalog, Progress, storyWaveId, streetDuelBounds);
         if (streetDuelBounds is { } bounds)
         {
             if (!streetPair)
             {
-                var opponent = Match.Enemies.Single();
+                var mid = (bounds.Top + bounds.Bottom) / 2;
                 Match.Player.X = bounds.Left + 64;
-                opponent.X = bounds.Right - 64;
-                Match.Player.Y = opponent.Y = (bounds.Top + bounds.Bottom) / 2;
+                Match.Player.Y = mid;
+                for (int index = 0; index < Match.Enemies.Count; index++)
+                {
+                    Match.Enemies[index].X = bounds.Right - 64 - index * 30;
+                    Match.Enemies[index].Y = mid;
+                }
             }
             arena.FootBoundary = new Rect2((float)bounds.Left, (float)bounds.Top,
                 (float)(bounds.Right - bounds.Left), (float)(bounds.Bottom - bounds.Top));
         }
         else
         {
-            var opponent = Match.Enemies.Single();
             Match.Player.X = storySparOrigin.X;
-            Match.Player.Y = opponent.Y = storySparOrigin.Y;
-            opponent.X = storySparOrigin.X + 56;
+            Match.Player.Y = storySparOrigin.Y;
+            Match.Enemies[0].X = storySparOrigin.X + 56;
+            Match.Enemies[0].Y = storySparOrigin.Y;
         }
         if (eveningFight != null) eveningMetrics = new(Match);
         boutMetrics = new StoryBoutMetrics(Match);

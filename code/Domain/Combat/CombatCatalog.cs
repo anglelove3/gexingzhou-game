@@ -196,8 +196,8 @@ public sealed class CombatCatalog
 
     public CombatStats Stats(CombatProgress p) => EquippedStats(p.Experience, p.Equipment["weapon"], p.Equipment.Values);
 
-    public CombatStats EveningStats(EveningFight fight) =>
-        EquippedStats(0, fight.WeaponId, new[] { fight.WeaponId, "jacket", "trainers" });
+    public CombatStats EveningStats(EveningFight fight, CombatProgress progress) =>
+        EquippedStats(progress.Experience, fight.WeaponId, new[] { fight.WeaponId, progress.Equipment["coat"], progress.Equipment["shoes"] });
 
     private CombatStats EquippedStats(int experience, string weapon, IEnumerable<string> equipment)
     {

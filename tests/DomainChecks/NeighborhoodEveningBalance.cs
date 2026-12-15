@@ -24,7 +24,7 @@ public static class NeighborhoodEveningBalance
                     else if (route == "stick") run.Borrow(EveningWeapon.Stick);
                 }
                 var fight = run.Preview(opponent)!;
-                var match = CombatMatch.CreateEvening(catalog, fight, new(440, 458, 660, 552));
+                var match = CombatMatch.CreateEvening(catalog, fight, CombatProgress.New(catalog), new(440, 458, 660, 552));
                 match.Player.X = 504;
                 match.Player.Y = match.Enemies[0].Y = 505;
                 match.Enemies[0].X = 596 + layout;
