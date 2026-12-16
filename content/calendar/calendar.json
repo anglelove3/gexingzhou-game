@@ -1,0 +1,41 @@
+{
+  "days": [
+    {
+      "day": 1,
+      "mode": "free",
+      "blocks": ["arrival"],
+      "actions": []
+    },
+    {
+      "day": 2,
+      "mode": "budget",
+      "blocks": ["morning", "afternoon", "evening", "night"],
+      "action_budget": 3,
+      "followup_priority": ["errand.audio", "errand.suit", "errand.candy"],
+      "actions": [
+        {"id": "errand.suit", "name": "取伴郎服", "cost": 1, "friend_cover": true, "followup": "followup.suit"},
+        {"id": "errand.candy", "name": "白天送齐喜糖", "cost": 1, "friend_cover": true, "followup": "followup.candy"},
+        {"id": "errand.audio", "name": "搬音响配件", "cost": 1, "friend_cover": true, "followup": "followup.audio"},
+        {"id": "family.deliver_meal", "name": "送饭给父亲", "cost": 1},
+        {"id": "family.stay_conflict", "name": "留下处理冲突", "cost": 1, "requires": ["family.deliver_meal"]},
+        {"id": "family.farm_and_visit", "name": "农活与祭扫", "cost": 1, "requires": ["family.stay_conflict"]},
+        {"id": "night.rehearsal", "name": "晚宴试音", "cost": 0, "block": "night", "required": true},
+        {"id": "followup.audio", "name": "收尾：音响配件", "cost": 0, "block": "night", "followup_for": "errand.audio"},
+        {"id": "followup.suit", "name": "收尾：衣服调整", "cost": 0, "block": "night", "followup_for": "errand.suit"},
+        {"id": "followup.candy", "name": "收尾：喜糖交接", "cost": 0, "block": "night", "followup_for": "errand.candy"}
+      ]
+    },
+    {
+      "day": 3,
+      "mode": "sequence",
+      "blocks": ["morning", "pickup", "banquet"],
+      "hint_chips": 3,
+      "actions": [
+        {"id": "day3.morning.prepare", "name": "清晨：整理衣领与随礼", "cost": 0, "block": "morning", "required": true},
+        {"id": "day3.pickup.shoes", "name": "接亲：婚鞋与生活问答", "cost": 0, "block": "pickup", "required": true},
+        {"id": "day3.pickup.hint", "name": "接亲：婚鞋提示", "cost": 0, "block": "pickup", "chip_cost": 1, "repeatable": true},
+        {"id": "day3.banquet.guitar", "name": "晚宴：停电与原声吉他", "cost": 0, "block": "banquet", "required": true}
+      ]
+    }
+  ]
+}
