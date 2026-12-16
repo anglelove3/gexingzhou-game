@@ -56,6 +56,7 @@ public partial class GameSession : Node
     public string CombatProgressWarning {get;private set;}="";
     public CalendarCatalog? Calendar {get;private set;}
     public CalendarState? CalendarState {get;private set;}
+    public PhoneCatalog? PhoneApps {get;private set;}
     public CombatProgress? LoadCombatProgress()
     {
         if(CombatSaves==null)return null;
@@ -141,6 +142,11 @@ public partial class GameSession : Node
             CalendarState=CalendarReducer.StartNew(Calendar);
         }
         catch(ArgumentException ex){ContentError+="\n日历配置加载失败："+ex.Message;Calendar=null;CalendarState=null;}
+        try
+        {
+            PhoneApps=PhoneCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/phone/phone.json"));
+        }
+        catch(ArgumentException ex){ContentError+="\n手机应用配置加载失败："+ex.Message;PhoneApps=null;}
     }
     private void InitializePreferences()
     {
@@ -260,6 +266,12 @@ public partial class GameSession : Node
     public bool MarkDiscovery(string id)
     {
         var next=DiscoveryPolicy.Mark(Snapshot,id);if(ReferenceEquals(next,Snapshot))return false;
+        Snapshot=next;SaveCheckpoint();return true;
+    }
+    public bool MarkPhoneDiscovery(string entryId)
+    {
+        var entry=PhoneApps?.FindEntry(entryId);if(entry==null)return false;
+        var next=DiscoveryPolicy.Mark(Snapshot,entry.Discovery);if(ReferenceEquals(next,Snapshot))return false;
         Snapshot=next;SaveCheckpoint();return true;
     }
     public void AdvanceClock(double delta)

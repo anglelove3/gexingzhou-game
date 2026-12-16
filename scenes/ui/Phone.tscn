@@ -219,6 +219,31 @@ theme_override_font_sizes/font_size=20
 text="舟"
 horizontal_alignment=1
 vertical_alignment=1
+[node name="AppsTitle" type="Label" parent="Frame/Content"]
+visible=false
+layout_mode=2
+custom_minimum_size=Vector2(0,42)
+theme_override_colors/font_color=Color(0.11,0.12,0.13,1)
+text="应用"
+horizontal_alignment=1
+vertical_alignment=1
+[node name="AppsHint" type="Label" parent="Frame/Content"]
+visible=false
+layout_mode=2
+theme_override_colors/font_color=Color(0.36,0.38,0.39,1)
+theme_override_font_sizes/font_size=16
+autowrap_mode=3
+[node name="AppsScroll" type="ScrollContainer" parent="Frame/Content"]
+visible=false
+layout_mode=2
+size_flags_vertical=3
+custom_minimum_size=Vector2(0,96)
+horizontal_scroll_mode=0
+follow_focus=true
+[node name="AppsBody" type="VBoxContainer" parent="Frame/Content/AppsScroll"]
+layout_mode=2
+size_flags_horizontal=3
+theme_override_constants/separation=8
 [node name="Task" type="Label" parent="Frame/Content"]
 layout_mode=2
 theme_override_colors/font_color=Color(0.34,0.37,0.37,1)
@@ -236,6 +261,32 @@ theme_override_styles/hover=SubResource("ActionHover")
 theme_override_styles/pressed=SubResource("ActionHover")
 theme_override_styles/focus=SubResource("Focus")
 text="接听语音通话"
+[node name="AppsButton" type="Button" parent="Frame/Content"]
+visible=false
+layout_mode=2
+custom_minimum_size=Vector2(0,40)
+theme_override_colors/font_color=Color(0.25,0.28,0.29,1)
+theme_override_colors/font_focus_color=Color(0.25,0.28,0.29,1)
+theme_override_colors/font_hover_color=Color(0.1,0.25,0.16,1)
+theme_override_colors/font_pressed_color=Color(0.1,0.25,0.16,1)
+theme_override_styles/normal=SubResource("WhiteBubble")
+theme_override_styles/hover=SubResource("GreenBubble")
+theme_override_styles/pressed=SubResource("GreenBubble")
+theme_override_styles/focus=SubResource("Focus")
+text="应用"
+[node name="BackButton" type="Button" parent="Frame/Content"]
+visible=false
+layout_mode=2
+custom_minimum_size=Vector2(0,40)
+theme_override_colors/font_color=Color(0.25,0.28,0.29,1)
+theme_override_colors/font_focus_color=Color(0.25,0.28,0.29,1)
+theme_override_colors/font_hover_color=Color(0.1,0.25,0.16,1)
+theme_override_colors/font_pressed_color=Color(0.1,0.25,0.16,1)
+theme_override_styles/normal=SubResource("WhiteBubble")
+theme_override_styles/hover=SubResource("GreenBubble")
+theme_override_styles/pressed=SubResource("GreenBubble")
+theme_override_styles/focus=SubResource("Focus")
+text="返回消息"
 [node name="CloseButton" type="Button" parent="Frame/Content"]
 layout_mode=2
 custom_minimum_size=Vector2(0,46)

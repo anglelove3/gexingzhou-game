@@ -49,10 +49,11 @@ public partial class SmokeHarness
             Require(chosen==1&&activations==1&&!main.Choices.IsOpen,"Choice Enter did not invoke the selected action once");chosen=0;activations=0;
         }
         main.Phone.Open("messages");await Frames(2);
-        await Boundary(main.Phone,new[]{main.Phone.GetNode<Button>("Frame/Content/CloseButton")},"PhoneEmpty",false);KeyPress(Key.Escape);await Frames(2);
+        var apps=main.Phone.GetNode<Button>("Frame/Content/AppsButton");var close=main.Phone.GetNode<Button>("Frame/Content/CloseButton");
+        await Boundary(main.Phone,new[]{apps,close},"PhoneEmpty",false);KeyPress(Key.Escape);await Frames(2);
         session.AdvanceClock(23);await Frames(2);main.Phone.Open("messages");await Frames(2);
-        var answer=main.Phone.GetNode<Button>("Frame/Content/AnswerButton");var close=main.Phone.GetNode<Button>("Frame/Content/CloseButton");
-        await Boundary(main.Phone,new[]{answer,close},"PhoneCall",false);
+        var answer=main.Phone.GetNode<Button>("Frame/Content/AnswerButton");
+        await Boundary(main.Phone,new[]{answer,apps,close},"PhoneCall",false);
         answer.GrabFocus();KeyPress(Key.Enter);await Frames(2);Require(!main.Phone.IsOpen&&main.Dialogue.IsOpen,"Phone Enter answer changed");await Finish(main);
         Require(main.Pause.Open(),"Pause fixture rejected");await Frames(2);
         var pauseButtons=main.Pause.GetNode("Panel/Scroll/Content").GetChildren().OfType<Button>().ToArray();
