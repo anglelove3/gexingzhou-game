@@ -71,6 +71,7 @@ public partial class SmokeHarness : Node
             if(suite=="CommunityRest"){await CommunityRestChecks();GD.Print("GODOT_CHECKS_PASS CommunityRest");await DrainAudio();GetTree().Quit();return;}
             if(suite=="CommunityObservation"){await CommunityObservationChecks();GD.Print("GODOT_CHECKS_PASS CommunityObservation");await DrainAudio();GetTree().Quit();return;}
             if(suite=="Journal"){await JournalChecks();GD.Print("GODOT_CHECKS_PASS Journal");await DrainAudio();GetTree().Quit();return;}
+            if(suite=="CalendarUi"){await CalendarUiChecks();GD.Print("GODOT_CHECKS_PASS CalendarUi");await DrainAudio();GetTree().Quit();return;}
             if(suite=="PhoneChat"){await PhoneChatChecks();GD.Print("GODOT_CHECKS_PASS PhoneChat");await DrainAudio();GetTree().Quit();return;}
             if(suite=="FinalBoundaries"){await FinalBoundariesChecks();GD.Print("GODOT_CHECKS_PASS FinalBoundaries");await DrainAudio();GetTree().Quit();return;}
             if(suite=="DepthMovement"){await DepthMovementChecks();GD.Print("GODOT_CHECKS_PASS DepthMovement");await DrainAudio();GetTree().Quit();return;}
