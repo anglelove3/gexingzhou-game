@@ -72,7 +72,7 @@ internal static class SaveIdPolicy
     private static bool CoinId(string id,int ordinal){var parts=id.Split(':');return parts.Length==2&&MemoryId(parts[0],ordinal)&&parts[1] is "c1" or "c2" or "c3" or "c4";}
     internal static string? Validate(WorldSnapshot s,int discoverySchemaVersion=2)
     {
-        var maximum=discoverySchemaVersion switch{>=4=>13,3=>6,_=>3};
+        var maximum=discoverySchemaVersion switch{>=5=>23,>=4=>13,3=>6,_=>3};
         if(s.DiscoveredIds==null||s.DiscoveredIds.Count>maximum||s.DiscoveredIds.Any(id=>!KnownDiscovery(id,discoverySchemaVersion)))return "未知发现记录。";
         if(s.PhoneState is not ("open" or "closed")||s.TimeBlock!="arrival"||s.SceneActiveMilliseconds.Any(p=>p.Key is not ("community_gate" or "convenience_street" or "soup_shop" or "memory_soup_table")||p.Value<0))return "状态或场景计时异常。";
         if(s.CompletedActions.Any(id=>!Action(id,s.MemoryOrdinal))||s.ChoiceCodes.Any(p=>!Choice(p.Key,p.Value,s.MemoryOrdinal)))return "未知剧情事实或选项。";
@@ -80,7 +80,8 @@ internal static class SaveIdPolicy
     }
     private static bool KnownDiscovery(string id,int version)=>id is "soup.sign" or "soup.menu" or "soup.note"||
         version>=3&&id is "community.sign" or "community.notice" or "community.planter"||
-        version>=4&&id is "street.doorplate" or "street.newsstand" or "street.bike_shed" or "street.drain" or "street.wall_paint" or "street.laundry_rack" or "street.stool";
+        version>=4&&id is "street.doorplate" or "street.newsstand" or "street.bike_shed" or "street.drain" or "street.wall_paint" or "street.laundry_rack" or "street.stool"||
+        version>=5&&DiscoveryPolicy.IsPhoneKnown(id);
     private static bool Action(string? id,int ordinal)
     {
         if(id=="observation.community.first")return true;

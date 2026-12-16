@@ -1,0 +1,109 @@
+{
+  "apps": [
+    {
+      "id": "album",
+      "title": "相册",
+      "tagline": "没删干净的照片，和几段视频的封面。",
+      "entries": [
+        {
+          "id": "album.netbar",
+          "title": "网吧包夜的清晨",
+          "meta": "照片 · 很多年前 · 网吧门口",
+          "discovery": "phone.album.netbar",
+          "body": "天刚亮，几个人蹲在网吧门口分一袋包子。照片糊得厉害，只能认出个子最高的那个是张大炮。\n\n那时候谁都觉得，以后有的是通宵。"
+        },
+        {
+          "id": "album.singing",
+          "title": "楼道口唱歌",
+          "meta": "视频封面 · 楼道口",
+          "discovery": "phone.album.singing",
+          "body": "一段视频的封面：楼道口，有人抱着把旧吉他，旁边围了三四个人。画面正中间的那位只露了半张脸。\n\n背景里 Hey 哥在喊“再来一首”。音准怎么样，现在也听不出来。"
+        }
+      ]
+    },
+    {
+      "id": "recordings",
+      "title": "录音",
+      "tagline": "没整理过的几段录音，按转写文字看。",
+      "entries": [
+        {
+          "id": "recordings.singing",
+          "title": "没唱完的一段",
+          "meta": "录音 · 手机自带录音机",
+          "discovery": "phone.recordings.singing",
+          "body": "一把旧吉他，唱到副歌第二句，有人敲门，声音就断在那儿了。\n\n文件名叫「新歌3(最终版)」。后面还有「新歌3(最终版2)」「新歌3(最终版真的2)」，都没录完。"
+        },
+        {
+          "id": "recordings.zhang",
+          "title": "张大炮的语音",
+          "meta": "语音 · 背景很吵",
+          "discovery": "phone.recordings.zhang",
+          "body": "「葛大爷，你再不回来，我结婚都找不到人挡酒了。」\n\n停了停，又补一句：「真的，回来一趟。」"
+        }
+      ]
+    },
+    {
+      "id": "oldspace",
+      "title": "旧空间",
+      "tagline": "很多年前的空间动态，后来再没更新过。",
+      "entries": [
+        {
+          "id": "oldspace.old_house",
+          "title": "搬家前最后一条",
+          "meta": "动态 · 很多年前",
+          "discovery": "phone.oldspace.old_house",
+          "body": "配图是楼道口，配文：「下个月就要搬了，谁要那台旧风扇，自己上来搬。」\n\n底下只有张大炮回了一句：「我要。」"
+        },
+        {
+          "id": "oldspace.goodbye",
+          "title": "离开那天",
+          "meta": "动态 · 离开那年",
+          "discovery": "phone.oldspace.goodbye",
+          "body": "「出去闯闯。混不好就不回来了。」\n\n配图是火车票的一角，座位号被手指挡住了。这条一直没删。"
+        }
+      ]
+    },
+    {
+      "id": "contacts",
+      "title": "联系人",
+      "tagline": "旧手机里存下的人，就那么几个。",
+      "entries": [
+        {
+          "id": "contacts.zhang",
+          "title": "张大炮",
+          "meta": "备注 · 别装死，看到回电",
+          "discovery": "phone.contacts.zhang",
+          "body": "存的名字就是「张大炮」，全名怎么写，反倒没人记得。\n\n备注是当年随手打的：「别装死，看到回电。」这么多年，一直没改。"
+        },
+        {
+          "id": "contacts.hey",
+          "title": "Hey 哥",
+          "meta": "备注 · 车棚旁边",
+          "discovery": "phone.contacts.hey",
+          "body": "存的是「Hey 哥」，备注写着「车棚旁边」，像是怕自己哪天找不到人。\n\n号码换过一次，名字后面这个称呼一直没改。"
+        }
+      ]
+    },
+    {
+      "id": "dialect",
+      "title": "乡音词典",
+      "tagline": "老家话的零碎词条，按台词上下文整理；方言用字待校对。",
+      "entries": [
+        {
+          "id": "dialect.nvjiang",
+          "title": "女将",
+          "meta": "词条 · 称谓",
+          "discovery": "phone.dialect.nvjiang",
+          "body": "释义：老婆、媳妇。老家这边上了年纪的人爱这么叫。\n\n例句（张大炮）：「我那个女将像样哩。」"
+        },
+        {
+          "id": "dialect.li",
+          "title": "哩",
+          "meta": "词条 · 语气",
+          "discovery": "phone.dialect.li",
+          "body": "释义：放在句尾的语气词，差不多是「呢」。\n\n例句（张大炮）：「我那个女将像样哩。」\n\n听着轻飘飘的，尾音往下一压，是心里得意。"
+        }
+      ]
+    }
+  ]
+}

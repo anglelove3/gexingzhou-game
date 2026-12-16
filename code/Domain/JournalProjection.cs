@@ -46,7 +46,12 @@ public static class JournalProjection
         ("community.sign","旧路牌"),("community.notice","小区公告"),("community.planter","旧花箱"),
         ("street.doorplate","掉漆的旧门牌"),("street.newsstand","关门的报刊亭"),("street.bike_shed","遮雨自行车棚"),
         ("street.drain","落叶排水沟"),("street.wall_paint","墙面多层旧漆"),("street.laundry_rack","晾晒架与衣夹"),("street.stool","店外塑料凳"),
-        ("soup.sign","旧招牌"),("soup.menu","看看菜单"),("soup.note","柜台便条")};
+        ("soup.sign","旧招牌"),("soup.menu","看看菜单"),("soup.note","柜台便条"),
+        ("phone.album.netbar","网吧包夜的清晨"),("phone.album.singing","楼道口唱歌"),
+        ("phone.recordings.singing","没唱完的一段"),("phone.recordings.zhang","张大炮的语音"),
+        ("phone.oldspace.old_house","搬家前最后一条"),("phone.oldspace.goodbye","离开那天"),
+        ("phone.contacts.zhang","张大炮"),("phone.contacts.hey","Hey 哥"),
+        ("phone.dialect.nvjiang","女将"),("phone.dialect.li","哩")};
     public static JournalView Build(WorldSnapshot snapshot)
     {
         var history=new List<JournalEntry>();
@@ -83,6 +88,7 @@ public static class JournalProjection
     }
     private static string DiscoveryContext(string id)
     {
+        if(id.StartsWith("phone.",StringComparison.Ordinal))return PhoneDiscoveryContext(id);
         var place=id.StartsWith("community.",StringComparison.Ordinal)?"安置小区":id.StartsWith("street.",StringComparison.Ordinal)?"便利店街":"鸭血粉丝汤店";
         var memory=id switch{
             "community.sign"=>"路是新的，牌还是旧的。认路也得重新学一遍。",
@@ -102,6 +108,20 @@ public static class JournalProjection
         };
         return "在"+place+"看过\n"+memory;
     }
+    private static string PhoneDiscoveryContext(string id)=>id switch
+    {
+        "phone.album.netbar"=>"在旧手机的相册里看过\n天蒙蒙亮，几个人蹲在网吧门口分一袋包子。照片糊了，笑得都挺清楚。",
+        "phone.album.singing"=>"在旧手机的相册里看过\n视频的封面：楼道口，旧吉他，围着三四个人，唱的人只露半张脸。",
+        "phone.recordings.singing"=>"在旧手机的录音里听过\n副歌第二句被敲门声打断。文件名叫「新歌3(最终版)」，后面还有好几个最终版。",
+        "phone.recordings.zhang"=>"在旧手机的录音里听过\n「你再不回来，我结婚都找不到人挡酒了。」停了停，又补一句：「真的，回来一趟。」",
+        "phone.oldspace.old_house"=>"在旧手机的旧空间里看过\n「下个月就要搬了，谁要那台旧风扇，自己上来搬。」底下只有张大炮回了两个字：我要。",
+        "phone.oldspace.goodbye"=>"在旧手机的旧空间里看过\n「出去闯闯。混不好就不回来了。」配图是火车票的一角。这条一直没删。",
+        "phone.contacts.zhang"=>"在旧手机的联系人里看过\n备注还是当年随手打的那句「别装死，看到回电」。这么多年一直没改。",
+        "phone.contacts.hey"=>"在旧手机的联系人里看过\nHey 哥的备注写着「车棚旁边」，像是怕自己哪天找不到人。",
+        "phone.dialect.nvjiang"=>"在旧手机的乡音词典里查过\n「女将」是老家对老婆、媳妇的叫法。张大炮一开口就是这句。",
+        "phone.dialect.li"=>"在旧手机的乡音词典里查过\n「哩」是句尾的语气词，差不多是「呢」。听着轻，尾音里带点得意。",
+        _=>""
+    };
     private static string HistoryContext(string id)=>id switch
     {
         "meeting"=>"在小区门口碰了面。手机里的声音，这回站到了眼前。",
