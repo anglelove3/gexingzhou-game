@@ -54,6 +54,8 @@ public partial class GameSession : Node
     public CombatRepository? CombatSaves {get;private set;}
     public string CombatSaveDirectory {get;private set;}="";
     public string CombatProgressWarning {get;private set;}="";
+    public CalendarCatalog? Calendar {get;private set;}
+    public CalendarState? CalendarState {get;private set;}
     public CombatProgress? LoadCombatProgress()
     {
         if(CombatSaves==null)return null;
@@ -133,6 +135,12 @@ public partial class GameSession : Node
             CombatSaves=new(CombatSaveDirectory,catalog);
         }
         catch(ArgumentException ex){ContentError+="\n战斗配置加载失败："+ex.Message;}
+        try
+        {
+            Calendar=CalendarCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/calendar/calendar.json"));
+            CalendarState=CalendarReducer.StartNew(Calendar);
+        }
+        catch(ArgumentException ex){ContentError+="\n日历配置加载失败："+ex.Message;Calendar=null;CalendarState=null;}
     }
     private void InitializePreferences()
     {
@@ -155,13 +163,50 @@ public partial class GameSession : Node
         public string? Validate(WorldSnapshot snapshot)=>"导航数据不可用，未保存；原档保留。";
         public LoadResult Read(string json)=>new(LoadStatus.Corrupt,null,"导航数据不可用，原档保留。");
     }
-    public void NewGame(){Snapshot=SaveV5Codec.CreateNew(Options,Navigation);activeSeconds.Clear();PendingRestore=null;Flow=FlowState.Field;SaveMessage="";}
+    public void NewGame(){Snapshot=SaveV5Codec.CreateNew(Options,Navigation);activeSeconds.Clear();PendingRestore=null;Flow=FlowState.Field;ResetCalendar();SaveMessage="";}
     public RestoreResult Restore(WorldSnapshot snapshot)
     {
         var error=Saves.ValidateSnapshot(snapshot);if(error!=null)return new(false,error);
         Snapshot=ResumePolicy.Normalize(snapshot) with {Settings=Options};activeSeconds.Clear();foreach(var time in Snapshot.SceneActiveMilliseconds)activeSeconds[time.Key]=time.Value/1000.0;
-        Flow=Snapshot.SceneId=="memory_soup_table"?FlowState.Memory:FlowState.Field;PendingRestore=null;return new(true);
+        Flow=Snapshot.SceneId=="memory_soup_table"?FlowState.Memory:FlowState.Field;PendingRestore=null;ResetCalendar();return new(true);
     }
+    public CalendarPreview PreviewCalendarAction(string actionId)
+    {
+        if(Calendar==null||CalendarState==null)return new(false,"unavailable",0,0,"","");
+        return CalendarReducer.Preview(CalendarState,Calendar,actionId);
+    }
+    public CalendarTransition CompleteCalendarAction(string actionId)
+    {
+        if(Calendar==null||CalendarState==null)return new(false,CalendarState??new CalendarState(),"unavailable");
+        var result=CalendarReducer.Complete(CalendarState,Calendar,actionId);
+        if(result.Applied)CalendarState=result.Next;
+        return result;
+    }
+    public CalendarHotelPreview PreviewCalendarHotel()
+    {
+        if(Calendar==null||CalendarState==null)return new(false,"unavailable",0,Array.Empty<string>(),null);
+        return CalendarReducer.PreviewEnterHotel(CalendarState,Calendar);
+    }
+    public CalendarTransition EnterCalendarHotel()
+    {
+        if(Calendar==null||CalendarState==null)return new(false,CalendarState??new CalendarState(),"unavailable");
+        var result=CalendarReducer.EnterHotel(CalendarState,Calendar);
+        if(result.Applied)CalendarState=result.Next;
+        return result;
+    }
+    public CalendarTransition PreviewCalendarAdvance()
+    {
+        if(Calendar==null||CalendarState==null)return new(false,CalendarState??new CalendarState(),"unavailable");
+        return CalendarReducer.AdvanceDay(CalendarState,Calendar);
+    }
+    public CalendarTransition AdvanceCalendarDay()
+    {
+        if(Calendar==null||CalendarState==null)return new(false,CalendarState??new CalendarState(),"unavailable");
+        var result=CalendarReducer.AdvanceDay(CalendarState,Calendar);
+        if(result.Applied)CalendarState=result.Next;
+        return result;
+    }
+    public void ResetCalendar()=>CalendarState=Calendar!=null?CalendarReducer.StartNew(Calendar):null;
     public void SetOptions(GameSettings options,bool persist=true){Options=options.Normalize();Snapshot=Snapshot with {Settings=Options};Recorder.Enabled=Options.RecordEventsEnabled;if(persist)EventWarning=Preferences.Save(Options).Message;}
     public Theme CreateUiTheme()
     {

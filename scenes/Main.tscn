@@ -1,5 +1,6 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 [ext_resource type="PackedScene" path="res://scenes/ui/Journal.tscn" id="Journal"]
+[ext_resource type="PackedScene" path="res://scenes/ui/Calendar.tscn" id="Calendar"]
 [ext_resource type="PackedScene" path="res://scenes/ui/SliceEnd.tscn" id="SliceEnd"]
 [ext_resource type="PackedScene" path="res://scenes/ui/Pause.tscn" id="Pause"]
 [ext_resource type="PackedScene" path="res://scenes/audio/AudioDirector.tscn" id="Audio"]
@@ -81,6 +82,16 @@ offset_right=-172.0
 offset_bottom=72.0
 text="今日记事"
 tooltip_text="J 打开今日记事"
+[node name="CalendarButton" type="Button" parent="HUD"]
+layout_mode=1
+anchor_left=1.0
+anchor_right=1.0
+offset_left=-504.0
+offset_top=24.0
+offset_right=-364.0
+offset_bottom=72.0
+text="日历"
+tooltip_text="C 打开三天日历"
 [node name="TaskCard" type="PanelContainer" parent="HUD"]
 offset_left=24.0
 offset_top=20.0
@@ -153,6 +164,8 @@ visible=false
 [node name="Settings" parent="." instance=ExtResource("Settings")]
 visible=false
 [node name="Journal" parent="." instance=ExtResource("Journal")]
+visible=false
+[node name="Calendar" parent="." instance=ExtResource("Calendar")]
 visible=false
 [node name="SceneFlow" type="Node" parent="."]
 script=ExtResource("Flow")

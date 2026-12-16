@@ -18,7 +18,9 @@ public partial class MainView : Control
     public PauseController Pause {get;private set;}=null!;
     public SliceEndController SliceEnd {get;private set;}=null!;
     public JournalController Journal {get;private set;}=null!;
+    public CalendarController Calendar {get;private set;}=null!;
     public bool CanOpenJournal=>!IsNeighborhoodEvening&&!HasMeta("binding_error")&&GodotObject.IsInstanceValid(World)&&World.IsInsideTree()&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&Memory==null&&!Rest.IsActive&&!SoupSeat.IsActive&&!Phone.IsOpen&&!Dialogue.IsOpen&&!Choices.IsOpen&&!Pause.IsOpen&&!Settings.IsOpen&&!SliceEnd.IsOpen;
+    public bool CanOpenCalendar=>!IsNeighborhoodEvening&&!HasMeta("binding_error")&&GodotObject.IsInstanceValid(World)&&World.IsInsideTree()&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&Memory==null&&!Rest.IsActive&&!SoupSeat.IsActive&&!Phone.IsOpen&&!Dialogue.IsOpen&&!Choices.IsOpen&&!Pause.IsOpen&&!Settings.IsOpen&&!SliceEnd.IsOpen&&GetNode<GameSession>("/root/GameSession").CalendarState!=null;
     public bool CanPause=>!IsNeighborhoodEvening&&World!=null&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&!Rest.IsActive&&!SoupSeat.IsActive&&!Phone.IsOpen&&!Dialogue.IsOpen&&!Choices.IsOpen&&Memory==null;
     public Position2 SafeSavePosition=>GetNode<GameSession>("/root/GameSession").Snapshot.SceneId=="memory_soup_table"?
         GetNode<GameSession>("/root/GameSession").Snapshot.PlayerPosition:
@@ -57,6 +59,8 @@ public partial class MainView : Control
             SliceEnd=SceneBindings.Require<SliceEndController>(this,"SliceEnd");SliceEnd.Configure(this);
             Journal=SceneBindings.Require<JournalController>(this,"Journal");Journal.Configure(this);
             SceneBindings.Require<Button>(this,"HUD/JournalButton").Pressed+=()=>Journal.Open();
+            Calendar=SceneBindings.Require<CalendarController>(this,"Calendar");Calendar.Configure(this);
+            SceneBindings.Require<Button>(this,"HUD/CalendarButton").Pressed+=()=>Calendar.Open();
             SceneBindings.Require<Button>(this,"HUD/PauseButton").Pressed+=()=>{if(IsNeighborhoodEvening)OpenEveningPause();else Pause.Open();};
             SceneFlow=SceneBindings.Require<SceneFlow>(this,"SceneFlow");SceneFlow.Main=this;
             status=SceneBindings.Require<Label>(this,"HUD/TaskCard/TaskText");
@@ -117,7 +121,7 @@ public partial class MainView : Control
         var font=status.GetThemeFont("font");var fontSize=status.GetThemeFontSize("font_size");
         var desiredWidth=status.Text.Split('\n').Max(line=>font.GetStringSize(line,fontSize:fontSize).X)+48;
         var foldWidth=Math.Max(44,fold.GetCombinedMinimumSize().X);
-        var maximumWidth=Math.Max(160,Size.X-352-card.OffsetLeft-8-foldWidth-16);
+        var maximumWidth=Math.Max(160,Size.X-504-card.OffsetLeft-8-foldWidth-16);
         card.OffsetRight=card.OffsetLeft+Math.Clamp(desiredWidth,Math.Min(240,maximumWidth),maximumWidth);
         var availableTextWidth=Math.Max(1,card.OffsetRight-card.OffsetLeft-48);
         var lines=status.Text.Split('\n').Sum(line=>Math.Max(1,(int)Math.Ceiling(font.GetStringSize(line,fontSize:fontSize).X/availableTextWidth)));
@@ -136,6 +140,7 @@ public partial class MainView : Control
         var pauseButton=GetNode<Button>("HUD/PauseButton");pauseButton.Visible=CanPause||(IsNeighborhoodEvening&&s.Flow==FlowState.Field);pauseButton.Disabled=!pauseButton.Visible;
         var journalButton=GetNode<Button>("HUD/JournalButton");
         journalButton.Visible=!IsNeighborhoodEvening;journalButton.Disabled=!CanOpenJournal;
+        var calendarButton=GetNode<Button>("HUD/CalendarButton");calendarButton.Visible=!IsNeighborhoodEvening;calendarButton.Disabled=!CanOpenCalendar;
     }
     public void ShowNotice(string title,string body)
     {
@@ -461,6 +466,8 @@ public partial class MainView : Control
         if(s.Flow==FlowState.Transition){GetViewport().SetInputAsHandled();return;}
         if(IsNeighborhoodEvening){if(HandleEveningKey(code))GetViewport().SetInputAsHandled();return;}
         if(Journal.IsOpen){if(Journal.HandleKey(code))GetViewport().SetInputAsHandled();return;}
+        if(Calendar.IsOpen){if(Calendar.HandleKey(code))GetViewport().SetInputAsHandled();return;}
+        if(code==Key.C){Calendar.Open();GetViewport().SetInputAsHandled();return;}
         if(code==Key.J){Journal.Open();GetViewport().SetInputAsHandled();return;}
         if(Settings.IsOpen){if(code==Key.Escape)Settings.Close();else return;}
         else if(SliceEnd.IsOpen){if(code==Key.Escape)SliceEnd.Close();else if(SliceEnd.HandleReadingKey(code)){GetViewport().SetInputAsHandled();return;}else return;}
