@@ -82,7 +82,8 @@ public static class NavigationChecks
         tests.Add(("Navigation","ProjectCatalogMatchesRegistry",()=>{
             var registry=SceneRegistry.Parse(File.ReadAllText("content/vs01/scenes.json"));
             var catalog=NavigationCatalog.Parse(File.ReadAllText("content/vs01/navigation.json"),registry);
-            Check.Equal(3,catalog.Profiles.Count);
+            Check.Equal(4,catalog.Profiles.Count);
+            Check.True(catalog.Profiles.ContainsKey("hotel_soundcheck"),"Missing hotel profile");
         }));
         // Break: a hard-coded 1..3 profile cap would reject the fourth scene.
         tests.Add(("Navigation","RegisteredCatalogAcceptsFourProfiles",()=>{

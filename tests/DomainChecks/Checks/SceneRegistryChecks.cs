@@ -7,7 +7,7 @@ public static class SceneRegistryChecks
     {
         tests.Add(("SceneRegistry","LoadsProjectScenes",()=>{
             var registry=SceneRegistry.Parse(File.ReadAllText("content/vs01/scenes.json"));
-            Check.Equal(4,registry.Scenes.Count);
+            Check.Equal(5,registry.Scenes.Count);
             Check.Equal(1600,registry.Scenes["community_gate"].Width);
             Check.Equal(1600,registry.Scenes["convenience_street"].Width);
             Check.Equal(960,registry.Scenes["soup_shop"].Width);
@@ -15,6 +15,9 @@ public static class SceneRegistryChecks
             Check.Equal(6,registry.Scenes["soup_shop"].RequiredAnchors.Count);
             Check.Equal(3,registry.Scenes["convenience_street"].RequiredAnchors.Count);
             Check.Equal(0,registry.Scenes["memory_soup_table"].RequiredAnchors.Count);
+            Check.Equal(1280,registry.Scenes["hotel_soundcheck"].Width);
+            Check.Equal("slice_complete",registry.Scenes["hotel_soundcheck"].Stage);
+            Check.Equal(3,registry.Scenes["hotel_soundcheck"].RequiredAnchors.Count);
         }));
         tests.Add(("SceneRegistry","RejectsMalformed",()=>{
             foreach(var json in new[]{

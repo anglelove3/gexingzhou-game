@@ -8,7 +8,7 @@ public partial class NavigationBake : Node
         {
             var profiles=new List<NavigationProfile>();
             var registry=SceneRegistry.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/scenes.json"));
-            foreach(var name in new[]{"CommunityGate","ConvenienceStreet","SoupShop"})
+            foreach(var name in new[]{"CommunityGate","ConvenienceStreet","SoupShop","HotelSoundcheck"})
             {
                 var world=GD.Load<PackedScene>("res://scenes/world/"+name+".tscn").Instantiate<WorldView>();
                 try{profiles.Add(NavigationSceneReader.Read(world));}finally{world.Free();}

@@ -1,0 +1,87 @@
+[gd_scene load_steps=7 format=3]
+[ext_resource type="Script" path="res://scripts/WorldView.cs" id="World"]
+[ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="Player"]
+[ext_resource type="Script" path="res://scripts/InteractionController.cs" id="Interactions"]
+[ext_resource type="PackedScene" path="res://scenes/world/Interactable.tscn" id="Target"]
+[sub_resource type="Gradient" id="Gradient_night"]
+offsets=PackedFloat32Array(0,1)
+colors=PackedColorArray(0.07,0.09,0.15,1,0.16,0.13,0.12,1)
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_night"]
+gradient=SubResource("Gradient_night")
+width=1280
+height=540
+fill_from=Vector2(0,0)
+fill_to=Vector2(0,1)
+[node name="HotelSoundcheck" type="Node2D"]
+script=ExtResource("World")
+SceneId="hotel_soundcheck"
+Width=1280
+ViewBounds=Rect2(0,0,1280,540)
+Mode=1
+[node name="Backdrop" type="Sprite2D" parent="."]
+texture_filter=2
+z_index=-10
+texture=SubResource("GradientTexture2D_night")
+centered=false
+[node name="DepthLayers" type="Node2D" parent="."]
+y_sort_enabled=true
+[node name="Actors" type="Node2D" parent="DepthLayers"]
+y_sort_enabled=true
+[node name="Player" parent="DepthLayers/Actors" instance=ExtResource("Player")]
+position=Vector2(120,460)
+[node name="Props" type="Node2D" parent="DepthLayers"]
+y_sort_enabled=true
+[node name="Console" type="Polygon2D" parent="DepthLayers/Props"]
+position=Vector2(560,372)
+color=Color(0.32,0.34,0.4,1)
+polygon=PackedVector2Array(0,0,200,0,200,48,0,48)
+[node name="Stage" type="Polygon2D" parent="DepthLayers/Props"]
+position=Vector2(840,372)
+color=Color(0.38,0.33,0.28,1)
+polygon=PackedVector2Array(0,0,260,0,260,36,0,36)
+[node name="Interactions" type="Node" parent="."]
+script=ExtResource("Interactions")
+[node name="Targets" type="Node2D" parent="."]
+[node name="HotelExit" parent="Targets" instance=ExtResource("Target")]
+position=Vector2(48,460)
+Id="hotel_exit"
+Caption="门口"
+Description="推门出去，回到来时的街区。"
+ActionId="hotel.exit"
+[node name="SoundConsole" parent="Targets" instance=ExtResource("Target")]
+position=Vector2(660,444)
+Id="sound_console"
+Caption="调音台"
+Description="灰盒占位：两路线材、监听音箱和主音量旋钮，之后会在这里接入试音步骤。"
+ActionId="hotel.console"
+[node name="SoundStage" parent="Targets" instance=ExtResource("Target")]
+position=Vector2(970,440)
+Id="sound_stage"
+Caption="小舞台"
+Description="灰盒占位：晚宴试音要弹的短曲，之后会在这里弹；张会在门外听。"
+ActionId="hotel.stage"
+[node name="Navigation" type="Node2D" parent="."]
+[node name="GroundBoundary" type="StaticBody2D" parent="Navigation"]
+collision_layer=1
+collision_mask=0
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="Navigation/GroundBoundary"]
+build_mode=1
+polygon=PackedVector2Array(24,360,1256,360,1256,520,24,520)
+[node name="Obstacles" type="Node2D" parent="Navigation"]
+[node name="Console" type="StaticBody2D" parent="Navigation/Obstacles"]
+collision_layer=1
+collision_mask=0
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="Navigation/Obstacles/Console"]
+polygon=PackedVector2Array(560,372,760,372,760,420,560,420)
+[node name="Stage" type="StaticBody2D" parent="Navigation/Obstacles"]
+collision_layer=1
+collision_mask=0
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="Navigation/Obstacles/Stage"]
+polygon=PackedVector2Array(840,372,1100,372,1100,408,840,408)
+[node name="Anchors" type="Node2D" parent="Navigation"]
+[node name="EntryAnchor" type="Marker2D" parent="Navigation/Anchors"]
+position=Vector2(120,460)
+[node name="ExitAnchor" type="Marker2D" parent="Navigation/Anchors"]
+position=Vector2(48,460)
+[node name="SafeAnchor" type="Marker2D" parent="Navigation/Anchors"]
+position=Vector2(140,480)
