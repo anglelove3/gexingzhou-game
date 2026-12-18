@@ -33,12 +33,12 @@ public sealed class CombatMatch
     private int restoredSequence = -1, riposteHitSequence = -1, breakHitSequence = -1, linkedKickSequence = -1;
 
     public bool IsSidestepping(CombatFighter fighter) => laneTargetY.HasValue && TickCount >= laneMoveAt &&
-        fighter.Enemy?.Id == "roamer" && fighter.State == CombatState.Idle;
+        fighter.Enemy?.Behavior?.Roams == true && fighter.State == CombatState.Idle;
 
     public bool CanCounterQuickOpponent(CombatFighter opponent)
     {
         var light = Catalog.EquippedMove("light1", Player.Stats);
-        if (opponent.Enemy?.Id != "quick" || opponent.Protected || !Player.CanAct ||
+        if (opponent.Enemy?.Behavior?.Counterable != true || opponent.Protected || !Player.CanAct ||
             Player.Stamina < light.Cost || !Player.InRange(opponent, light)) return false;
 
         int stillFrames = 0, retreatFrames;
@@ -48,7 +48,7 @@ public sealed class CombatMatch
             opponent.AttackFrame >= attack.Startup + opponent.LastActiveOffset)
         {
             stillFrames = attack.Total + opponent.SecondHitOffset - opponent.AttackFrame - 1;
-            retreatFrames = EnemyRecoveryFrames;
+            retreatFrames = opponent.Enemy?.Behavior?.RecoveryFrames ?? EnemyRecoveryFrames;
         }
         else return false;
 
@@ -94,7 +94,7 @@ public sealed class CombatMatch
         match.Player.Y = mid;
         foreach (var enemy in match.Enemies)
         {
-            var roamer = enemy.Enemy!.Id == "roamer";
+            var roamer = enemy.Enemy!.Behavior?.Roams == true;
             enemy.X = bounds.Right - (roamer ? 34 : 64);
             enemy.Y = mid + (roamer ? 18 : -12);
         }
@@ -124,9 +124,10 @@ public sealed class CombatMatch
         for (int i = 0; i < Wave.Enemies.Length; i++)
         {
             var type = catalog.Enemies.First(e => e.Id == Wave.Enemies[i]);
-            var e = CombatFighter.FromEnemy("enemy" + i, type, 790 + i * 105, 480 + (i % 2 == 0 ? -24 : 36));
+            var display = Wave.EnemyNames != null && Wave.EnemyNames.TryGetValue(type.Id, out var alias) ? alias : null;
+            var e = CombatFighter.FromEnemy("enemy" + i, type, 790 + i * 105, 480 + (i % 2 == 0 ? -24 : 36), display);
             e.Facing = -1; e.RoamSide = i % 2 == 0 ? 1 : -1;
-            if (type.Id == "guard") e.SetGuard(true);
+            if (type.Behavior?.Guards == true) e.SetGuard(true);
             Enemies.Add(e);
         }
         if (movementBounds is { } bounds)
@@ -330,22 +331,23 @@ public sealed class CombatMatch
         CombatFighter? yieldingRoamer = null;
         foreach (var e in Enemies)
         {
-            if (laneTargetY.HasValue && e.Enemy?.Id == "roamer" && e.State != CombatState.Idle)
+            if (laneTargetY.HasValue && e.Enemy?.Behavior?.Roams == true && e.State != CombatState.Idle)
                 laneTargetY = null;
             if (e.Health <= 0) continue;
-            if (e.FinishedRecovery && e.Enemy!.Id == "guard") e.SetGuard(true);
+            if (e.FinishedRecovery && e.Enemy!.Behavior?.Guards == true) e.SetGuard(true);
             if (e.FinishedAttack)
             {
-                e.RoamSide *= -1; e.Recover(e.Enemy!.Id == "guard" ? 30 : EnemyRecoveryFrames);
+                if (e.Attack?.Id == "enemy_feint" && TryStartEnemyAttack(e)) continue;
+                e.RoamSide *= -1; e.Recover(e.Enemy!.Behavior?.RecoveryFrames ?? EnemyRecoveryFrames);
             }
             if (e.State == CombatState.Recovery)
             {
-                e.Move(-e.Facing, e.Enemy!.Id == "roamer" ? e.RoamSide * .4 : 0, EnemyRetreatFactor, false);
+                e.Move(-e.Facing, e.Enemy!.Behavior?.Roams == true ? e.RoamSide * .4 : 0, EnemyRetreatFactor, false);
                 continue;
             }
             if (e.State == CombatState.Guard)
             {
-                if (e.StateFrame >= e.Enemy!.GuardFrames) e.SetGuard(false);
+                if (e.StateFrame >= (e.Enemy!.Behavior?.GuardFrames ?? 48)) e.SetGuard(false);
                 else continue;
             }
             if (e.State == CombatState.Attack)
@@ -355,7 +357,7 @@ public sealed class CombatMatch
             }
             if (e.State != CombatState.Idle) continue;
             e.WaitingFrames++;
-            if (Wave.LaneBlocking && e.Enemy!.Id == "roamer" && AdvanceLaneDetour(e))
+            if (Wave.LaneBlocking && e.Enemy!.Behavior?.LaneDetour == true && AdvanceLaneDetour(e))
             {
                 yieldingRoamer = e;
                 continue;
@@ -376,7 +378,7 @@ public sealed class CombatMatch
             if (Math.Abs(dx) > 48 || Math.Abs(dy) > 16)
             {
                 var aimY = dy;
-                if (e.Enemy!.Id == "roamer" && Math.Abs(dx) > 130) aimY += e.RoamSide * 48;
+                if (e.Enemy!.Behavior?.Roams == true && Math.Abs(dx) > 130) aimY += e.RoamSide * 48;
                 var length = Math.Sqrt(dx * dx + aimY * aimY);
                 if (length > 0) e.Move(dx / length, aimY / length);
             }
@@ -386,7 +388,7 @@ public sealed class CombatMatch
             Math.Abs(e.X - Player.X) <= 58 && Math.Abs(e.Y - Player.Y) <= 22)
             .OrderByDescending(e => e.WaitingFrames).ThenBy(e => e.Id, StringComparer.Ordinal).FirstOrDefault();
         if (ready == null) return;
-        StartEnemyAttack(ready);
+        TryStartEnemyAttack(ready);
     }
 
     private bool AdvanceLaneDetour(CombatFighter roamer)
@@ -407,7 +409,7 @@ public sealed class CombatMatch
         var dx = roamer.X - Player.X;
         var length = Math.Abs(dx);
         if (TickCount < laneReadyAt || length is < 24 or > 116) return false;
-        var front = Enemies.FirstOrDefault(e => e.Enemy?.Id == "quick" && !e.Protected);
+        var front = Enemies.FirstOrDefault(e => e.Enemy?.Behavior?.Counterable == true && !e.Protected);
         if (front == null) return false;
         var offset = (front.X - Player.X) * Math.Sign(dx);
         if (offset < 12 || offset > length - 12) return false;
@@ -424,30 +426,52 @@ public sealed class CombatMatch
         return true;
     }
 
-    private void StartEnemyAttack(CombatFighter e)
+    private CombatMove BuildEnemyMove(CombatEnemy type, CombatAttackSpec entry, bool impactFeedback)
     {
-        var type = e.Enemy!; var index = e.AttackCount % 3; bool leader = type.Id == "leader";
-        bool heavy = type.Id == "guard" || leader && index == 2;
-        int second = leader && index == 1 ? 18 : 0;
-        var power = heavy ? (leader ? 1.5 : 1.3) : second > 0 ? .8 : 1;
-        var move = new CombatMove
+        var kind = entry.Kind;
+        var heavy = kind == "heavy";
+        var doubleHit = kind == "double";
+        return new CombatMove
         {
-            Id = heavy ? "enemy_heavy" : "enemy_jab", Name = heavy ? "重击预警" : second > 0 ? "二连预警" : "出拳预警",
-            Power = power, Startup = (int)Math.Round((leader && heavy ? .85 : type.Warning) * 60),
-            Active = heavy ? 6 : 4, Recovery = heavy ? 30 : 20, Cost = 0,
-            Reach = 58, Depth = 22, Stun = heavy ? .32 : .2, Push = heavy ? 22 : 10,
-            HitstopFrames = Catalog.ImpactFeedback ? heavy ? 4 : 2 : 0
+            Id = kind switch { "heavy" => "enemy_heavy", "double" => "enemy_double", "grab" => "enemy_grab", "feint" => "enemy_feint", _ => "enemy_jab" },
+            Name = kind switch { "heavy" => "重击预警", "double" => "二连预警", "grab" => "抱缠预警", "feint" => "虚招预警", _ => "出拳预警" },
+            Power = kind == "feint" ? 0d : entry.Power ?? (heavy ? 1.3 : doubleHit ? .8 : kind == "grab" ? 1.4 : 1),
+            Startup = (int)Math.Round(type.Warning * (entry.WarningScale ?? 1) * 60),
+            Active = kind == "feint" ? 1 : heavy || kind == "grab" ? 6 : 4,
+            Recovery = kind == "feint" ? 8 : heavy || kind == "grab" ? 30 : 20,
+            Cost = 0, Reach = 58, Depth = 22,
+            Stun = kind == "feint" ? 0 : kind == "grab" ? .4 : heavy ? .32 : .2,
+            Push = kind == "feint" ? 0 : kind == "grab" ? 26 : heavy ? 22 : 10,
+            HitstopFrames = impactFeedback && kind != "feint" ? doubleHit ? 2 : heavy || kind == "grab" ? 4 : 2 : 0,
+            GuardPiercing = kind == "grab"
         };
-        if (!e.TryAttack(move, second)) return;
+    }
+
+    private bool TryStartEnemyAttack(CombatFighter e)
+    {
+        var type = e.Enemy!; var behavior = type.Behavior!;
+        var entry = behavior.Attacks[e.AttackCount % behavior.Attacks.Length];
+        var move = BuildEnemyMove(type, entry, Catalog.ImpactFeedback);
+        var second = entry.Kind == "double" ? entry.SecondHitOffset ?? 18 : 0;
+        if (!e.TryAttack(move, second)) return false;
         e.AttackCount++; e.WaitingFrames = 0;
-        e.Cooldown = (int)Math.Round((leader && e.Health <= type.Health * .4 ? 1.5 : type.Interval) * 60);
-        permitOwner = e.Id; Events.Add(new("warning", e.Id, "player", 0, e.X, e.Y, move.Id, e.Facing));
+        if (entry.Kind == "feint") { e.Cooldown = 0; permitOwner = null; nextPermit = TickCount + 15; }
+        else
+        {
+            var interval = type.Interval;
+            if (behavior.Rage != null && e.Health <= type.Health * behavior.Rage.HealthRatio) interval *= behavior.Rage.IntervalScale;
+            e.Cooldown = (int)Math.Round(interval * 60);
+            permitOwner = e.Id;
+        }
+        Events.Add(new("warning", e.Id, "player", 0, e.X, e.Y, move.Id, e.Facing));
+        return true;
     }
 
     private void ApplyAttack(CombatFighter source, IEnumerable<CombatFighter> targets)
     {
         if (source.ActivePulse < 0) return;
         var move = source.Attack!;
+        if (move.Id == "enemy_feint") return;
         foreach (var target in targets)
         {
             if (!source.InRange(target, move) || !source.RegisterTarget(target)) continue;
@@ -456,7 +480,7 @@ public sealed class CombatMatch
             if (!hit.Applied) continue;
             Events.Add(new(hit.Blocked ? "block" : hit.GuardBroken ? "break" : hit.KnockedDown ? "down" : "hit", source.Id, target.Id, hit.Damage, beforeX, target.Y,
                 move.Id, source.Facing, target.X - beforeX, hit.Critical));
-            int stop = move.HitstopFrames > 0 ? move.HitstopFrames : move.IsLight || move.Id == "enemy_jab" ? 2 : 4;
+            int stop = move.HitstopFrames > 0 ? move.HitstopFrames : move.IsLight || move.Id is "enemy_jab" or "enemy_double" ? 2 : 4;
             hitstop = Math.Max(hitstop, hit.Blocked && move.HitstopFrames > 0 ? Math.Min(stop, 2) : stop);
             if (source == Player)
             {

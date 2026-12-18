@@ -57,7 +57,7 @@ public sealed class CombatFighter
         }
     }
 
-    private int remainingFrames, protectionFrames, staminaDelay, dodgeCooldown, continuousStun, leaderKnockdown;
+    private int remainingFrames, protectionFrames, staminaDelay, dodgeCooldown, continuousStun, knockdownCount;
     private double dodgeX, dodgeY;
     private int riposteCooldown;
     private bool confirmedHit;
@@ -73,8 +73,8 @@ public sealed class CombatFighter
             throw new ArgumentOutOfRangeException(nameof(initialStamina));
     }
 
-    public static CombatFighter FromEnemy(string id, CombatEnemy enemy, double x, double y) =>
-        new(id, enemy.Name, new(enemy.Health, enemy.Attack, enemy.Defense, 100, 24, enemy.Speed, .34, new CombatItem()), x, y, enemy);
+    public static CombatFighter FromEnemy(string id, CombatEnemy enemy, double x, double y, string? name = null) =>
+        new(id, string.IsNullOrWhiteSpace(name) ? enemy.Name : name, new(enemy.Health, enemy.Attack, enemy.Defense, 100, 24, enemy.Speed, .34, new CombatItem()), x, y, enemy);
 
     public void Move(double x, double y, double factor = 1, bool turn = true)
     {
@@ -159,7 +159,7 @@ public sealed class CombatFighter
         if (Protected) return default;
         bool front = (source.X - X) * Facing >= 0;
         bool breakBonus = source.Enemy == null && Enemy != null && move.Id == "charged" && State == CombatState.Guard && front && source.Stats.Weapon.GuardBreakPower > 1;
-        bool blocking = State == CombatState.Guard && front && !(Enemy != null && move.Id == "charged");
+        bool blocking = State == CombatState.Guard && front && !move.GuardPiercing && !(Enemy != null && move.Id == "charged");
         var criticalPower = blocking ? 1 : rollCriticalPower?.Invoke() ?? 1;
         int damage = CombatCatalog.Damage(source.Stats.Attack,
             move.Power * (breakBonus ? source.Stats.Weapon.GuardBreakPower : 1) * criticalPower, Stats.Defense);
@@ -188,18 +188,18 @@ public sealed class CombatFighter
         RiposteRemaining = 0;
         if (Health == 0) { Enter(CombatState.Dead); return new(true, damage, false, broken, false, BreakBonus: breakBonus, Critical: criticalPower > 1); }
         bool knocked = move.Id == "charged" || move.Id == "sweep" && Enemy != null;
-        if (Enemy?.Id == "leader")
+        if (Enemy?.Behavior is { KnockdownThreshold: > 1 } behavior)
         {
-            if (move.Id is "heavy" or "charged") leaderKnockdown++;
-            knocked = leaderKnockdown >= 2;
-            if (knocked) leaderKnockdown = 0;
+            if (move.Id is "heavy" or "charged") knockdownCount++;
+            knocked = knockdownCount >= behavior.KnockdownThreshold;
+            if (knocked) knockdownCount = 0;
         }
         X += source.Facing * move.Push; ClampPosition();
         if (knocked) { remainingFrames = move.Id == "sweep" ? 28 : 42; Enter(CombatState.Down); continuousStun = 0; }
         else
         {
             var stun = broken ? 39 : (int)Math.Ceiling(move.Stun * 60);
-            if (Enemy?.Id == "leader") stun = Math.Min(stun, 10);
+            if (Enemy?.Behavior is { StunCapFrames: > 0 } cap) stun = Math.Min(stun, cap.StunCapFrames);
             if (broken) { remainingFrames = stun; continuousStun = 0; }
             else
             {
