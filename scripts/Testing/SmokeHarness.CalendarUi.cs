@@ -219,6 +219,9 @@ public partial class SmokeHarness
         await CalendarClick(main,CalendarButton(main,"HotelButton"));
         await CalendarClick(main,CalendarConfirm(main));
         Require(s.CalendarState.AtHotel&&s.CalendarState.BlockIndex==3,"Hotel confirm state wrong");
+        Require(!main.Calendar.IsOpen&&s.InHotelPreview,"Hotel confirm did not close calendar and start preview");
+        await WaitUntil(()=>main.World.SceneId=="hotel_soundcheck"&&s.Flow==FlowState.Field,"Hotel enter");
+        Require(main.Calendar.Open(),"Hotel calendar reopen failed");await Frames(2);
         Require(CalendarStatus(main).Text=="第 2 天 · 夜晚 · 已在酒店 · 剩余行动点 2","Hotel status "+CalendarStatus(main).Text);
         foreach(var name in new[]{"errand_candy","errand_audio"})
             Require(CalendarButton(main,"Action_"+name).Disabled&&CalendarLabel(main,"Hint_"+name).Text=="朋友代办","Friend cover hint wrong: "+CalendarLabel(main,"Hint_"+name).Text);
@@ -227,7 +230,7 @@ public partial class SmokeHarness
         foreach(var name in new[]{"followup_suit","followup_candy"})
             Require(CalendarButton(main,"Action_"+name).Disabled&&CalendarLabel(main,"Hint_"+name).Text=="今晚不需要这个收尾","Wrong followup hint: "+CalendarLabel(main,"Hint_"+name).Text);
         var hotelAt=CalendarButton(main,"HotelButton");
-        Require(hotelAt.Disabled&&CalendarLabel(main,"HotelHint").Text=="已在酒店（夜晚）","Hotel after entry hint wrong: "+CalendarLabel(main,"HotelHint").Text);
+        Require(hotelAt.Disabled&&hotelAt.Text=="回到酒店"&&CalendarLabel(main,"HotelHint").Text=="已在酒店现场","Hotel after entry hint wrong: "+CalendarLabel(main,"HotelHint").Text);
         var advance=CalendarButton(main,"AdvanceButton");
         Require(advance.Disabled&&CalendarLabel(main,"AdvanceHint").Text=="先完成晚宴试音","Advance before rehearsal wrong: "+CalendarLabel(main,"AdvanceHint").Text);
         await CalendarClick(main,follow);
@@ -264,7 +267,12 @@ public partial class SmokeHarness
         Require(CalendarPreview(main).Text=="前往酒店：剩余 0 行动点；朋友代办：取伴郎服、白天送齐喜糖、搬音响配件；今晚收尾「收尾：音响配件」","Zero budget hotel preview text "+CalendarPreview(main).Text);
         await CalendarClick(main,CalendarConfirm(main));
         Require(s.CalendarState.AtHotel&&s.CalendarState.ActionBudgetRemaining==0,"Zero budget hotel state wrong");
+        Require(!main.Calendar.IsOpen&&s.InHotelPreview,"Zero budget hotel confirm did not enter preview");
+        await WaitUntil(()=>main.World.SceneId=="hotel_soundcheck"&&s.Flow==FlowState.Field,"Zero budget hotel enter");
+        Require(main.Calendar.Open(),"Zero budget hotel calendar reopen failed");await Frames(2);
         Require(CalendarStatus(main).Text=="第 2 天 · 夜晚 · 已在酒店 · 剩余行动点 0","Zero budget hotel status "+CalendarStatus(main).Text);
+        var hotelAt=CalendarButton(main,"HotelButton");
+        Require(hotelAt.Disabled&&hotelAt.Text=="回到酒店"&&CalendarLabel(main,"HotelHint").Text=="已在酒店现场","Zero budget hotel in-scene hint wrong: "+CalendarLabel(main,"HotelHint").Text);
         main.Calendar.Close();main.Free();await Frames(2);
     }
     private async Task CalendarSequenceAndChips()

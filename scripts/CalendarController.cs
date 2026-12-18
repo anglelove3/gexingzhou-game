@@ -103,12 +103,12 @@ public partial class CalendarController : Control
             }
             if(day.Mode==CalendarDayMode.Budget)
             {
-                var hotel=session.PreviewCalendarHotel();
-                var hotelButton=MakeButton("HotelButton","前往酒店");
-                hotelButton.Disabled=state.AtHotel||!hotel.Allowed;
+                var hotel=session.PreviewCalendarHotel();var inHotel=session.InHotelPreview;
+                var hotelButton=MakeButton("HotelButton",state.AtHotel?"回到酒店":"前往酒店");
+                hotelButton.Disabled=state.AtHotel?inHotel:!hotel.Allowed;
                 hotelButton.Pressed+=()=>BeginPending(PendingKind.Hotel,"");
                 body.AddChild(hotelButton);
-                var hotelHint=state.AtHotel?"已在酒店（夜晚）":hotel.Allowed?"":ErrorText(hotel.ErrorCode,Array.Empty<string>());
+                var hotelHint=state.AtHotel?(inHotel?"已在酒店现场":"已在酒店（夜晚）"):hotel.Allowed?"":ErrorText(hotel.ErrorCode,Array.Empty<string>());
                 AddLabel("HotelHint",hotelHint,Muted).Visible=hotelHint.Length>0;
             }
             var advance=session.PreviewCalendarAdvance();
@@ -155,6 +155,7 @@ public partial class CalendarController : Control
         }
         if(kind==PendingKind.Hotel)
         {
+            if(state.AtHotel)return $"回到酒店：仍为夜晚，剩余 {state.ActionBudgetRemaining} 行动点";
             var hotel=session.PreviewCalendarHotel();
             var names=hotel.WillCover.Count==0?"无":string.Join("、",hotel.WillCover.Select(id=>catalog.Actions[id].Name));
             var followup=hotel.Followup==null?"今晚收尾：无":$"今晚收尾「{catalog.Actions[hotel.Followup].Name}」";
@@ -168,9 +169,17 @@ public partial class CalendarController : Control
         if(pending==PendingKind.None)return;
         var kind=pending;var actionId=pendingActionId;pending=PendingKind.None;pendingActionId="";
         var session=GetNode<GameSession>("/root/GameSession");
+        if(kind==PendingKind.Hotel)
+        {
+            if(session.CalendarState?.AtHotel!=true)
+            {
+                var entered=session.EnterCalendarHotel();
+                if(!entered.Applied){previewText.Text="未能完成："+ErrorText(entered.ErrorCode,Array.Empty<string>());previewRow.Visible=true;return;}
+            }
+            previewRow.Visible=false;Close();_=main.EnterHotelPreview();return;
+        }
         CalendarTransition result;
         if(kind==PendingKind.Action)result=session.CompleteCalendarAction(actionId);
-        else if(kind==PendingKind.Hotel)result=session.EnterCalendarHotel();
         else if(kind==PendingKind.Advance)result=session.AdvanceCalendarDay();
         else {session.ResetCalendar();result=new CalendarTransition(true,session.CalendarState??new CalendarState());}
         if(!result.Applied)

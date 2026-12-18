@@ -22,9 +22,17 @@ public partial class MainView : Control
     public bool CanOpenJournal=>!IsNeighborhoodEvening&&!HasMeta("binding_error")&&GodotObject.IsInstanceValid(World)&&World.IsInsideTree()&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&Memory==null&&!Rest.IsActive&&!SoupSeat.IsActive&&!Phone.IsOpen&&!Dialogue.IsOpen&&!Choices.IsOpen&&!Pause.IsOpen&&!Settings.IsOpen&&!SliceEnd.IsOpen;
     public bool CanOpenCalendar=>!IsNeighborhoodEvening&&!HasMeta("binding_error")&&GodotObject.IsInstanceValid(World)&&World.IsInsideTree()&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&Memory==null&&!Rest.IsActive&&!SoupSeat.IsActive&&!Phone.IsOpen&&!Dialogue.IsOpen&&!Choices.IsOpen&&!Pause.IsOpen&&!Settings.IsOpen&&!SliceEnd.IsOpen&&GetNode<GameSession>("/root/GameSession").CalendarState!=null;
     public bool CanPause=>!IsNeighborhoodEvening&&World!=null&&GetNode<GameSession>("/root/GameSession").Flow==FlowState.Field&&!Rest.IsActive&&!SoupSeat.IsActive&&!Phone.IsOpen&&!Dialogue.IsOpen&&!Choices.IsOpen&&Memory==null;
-    public Position2 SafeSavePosition=>GetNode<GameSession>("/root/GameSession").Snapshot.SceneId=="memory_soup_table"?
-        GetNode<GameSession>("/root/GameSession").Snapshot.PlayerPosition:
-        SoupSeat?.IsActive==true?SoupSeat.SavePosition:Rest?.IsActive==true?Rest.SavePosition:new(World.Player.Position.X,World.Player.Position.Y);
+    public bool InHotelPreview=>GetNode<GameSession>("/root/GameSession").InHotelPreview;
+    public Position2 SafeSavePosition
+    {
+        get
+        {
+            var s=GetNode<GameSession>("/root/GameSession");
+            if(s.InHotelPreview)return s.HotelReturnPosition;
+            return s.Snapshot.SceneId=="memory_soup_table"?s.Snapshot.PlayerPosition:
+                SoupSeat?.IsActive==true?SoupSeat.SavePosition:Rest?.IsActive==true?Rest.SavePosition:new(World.Player.Position.X,World.Player.Position.Y);
+        }
+    }
     public string WorldLoadError {get;private set;}="";
     public int PaymentFeedbackCount {get;private set;}
     private Label prompt=null!;private Label status=null!;private SubViewport viewport=null!;
@@ -114,7 +122,7 @@ public partial class MainView : Control
             if(s.Options.Assistance)prompt.Text+=" · 靠近标记按 E";
         }
         prompt.Visible=s.Flow==FlowState.Field;
-        var place=World.SceneId switch{"soup_shop"=>"鸭血粉丝汤店","convenience_street"=>"便利店街",_=>"安置小区"};
+        var place=World.SceneId switch{"soup_shop"=>"鸭血粉丝汤店","convenience_street"=>"便利店街","hotel_soundcheck"=>"酒店试音间",_=>"安置小区"};
         status.Text=EveningStatus()??((goalExpanded?"葛行舟 · "+place+"\n":"")+GameSession.TaskText(s.Snapshot)+(s.Snapshot.InvitationState.PhoneRinging?" · 【来电】":"")+(s.SaveMessage.Length>0?"\n"+s.SaveMessage:""));
         if(goalExpanded&&!IsNeighborhoodEvening)status.Text+="\n"+JournalProjection.RouteHint(s.Snapshot);
         var card=GetNode<PanelContainer>("HUD/TaskCard");var fold=GetNode<Button>("HUD/TaskFold");
@@ -172,6 +180,7 @@ public partial class MainView : Control
         }
         else if(target.ActionId.StartsWith("scene:")){var id=target.ActionId[6..];if(id=="soup_shop"&&s.Snapshot.Stage<SliceStage.CandyHeyDelivered)ShowNotice("去汤店之前","先把喜糖送到Hey哥手里，别让他等着。");else if(s.Navigation.Profiles.TryGetValue(id,out var nav))_=EnterWorld(id,nav.Anchors["entry"]);else ShowNonBlockingNotice("切场失败","目标场景导航不可用，当前进度保留。");}
         else if(target.ActionId=="observe")ShowObservation(target);
+        else if(target.ActionId=="hotel.exit")_=LeaveHotelPreview();
         else ShowNotice(target.Caption,target.Description);
     }
     public void ShowObservation(Interactable target)
@@ -429,7 +438,36 @@ public partial class MainView : Control
         var result=await SceneFlow.TryEnter(id,position);
         if(!result.Success)ShowNonBlockingNotice("切场失败",WorldLoadError.Length>0?WorldLoadError:"场景暂不能加载，当前进度保留，请重试。");
     }
-    private static string? ScenePath(string id)=>id switch{"convenience_street"=>"ConvenienceStreet","community_gate"=>"CommunityGate","soup_shop"=>"SoupShop",_=>null};
+    public async Task<bool> EnterHotelPreview()
+    {
+        var s=GetNode<GameSession>("/root/GameSession");
+        if(s.Flow!=FlowState.Field||s.InHotelPreview)return false;
+        if(s.Navigation==null||!s.Navigation.Profiles.TryGetValue(GameSession.HotelPreviewScene,out var hotelNav))
+        {ShowNonBlockingNotice("切场失败","酒店场景导航不可用，当前进度保留。");return false;}
+        var returnScene=s.Snapshot.SceneId;
+        if(s.Navigation==null||!s.Navigation.Profiles.TryGetValue(returnScene,out var returnNav))
+        {ShowNonBlockingNotice("切场失败","来时的场景导航不可用，当前进度保留。");return false;}
+        var returnPosition=new Position2(World.Player.Position.X,World.Player.Position.Y);
+        if(!NavigationGeometry.CanStand(returnNav,returnPosition))returnPosition=returnNav.Anchors["safe"];
+        s.BeginHotelPreview(returnScene,returnPosition);
+        var result=await SceneFlow.TryEnter(GameSession.HotelPreviewScene,hotelNav.Anchors["entry"]);
+        if(!result.Success)
+        {
+            s.EndHotelPreview();
+            ShowNonBlockingNotice("切场失败",WorldLoadError.Length>0?WorldLoadError:"场景暂不能加载，当前进度保留，请重试。");
+            return false;
+        }
+        return true;
+    }
+    private async Task LeaveHotelPreview()
+    {
+        var s=GetNode<GameSession>("/root/GameSession");
+        if(s.HotelReturnScene is not {} scene)return;
+        var result=await SceneFlow.TryEnter(scene,s.HotelReturnPosition);
+        if(!result.Success){ShowNonBlockingNotice("切场失败",WorldLoadError.Length>0?WorldLoadError:"场景暂不能加载，当前进度保留，请重试。");return;}
+        s.EndHotelPreview();
+    }
+    private static string? ScenePath(string id)=>id switch{"convenience_street"=>"ConvenienceStreet","community_gate"=>"CommunityGate","soup_shop"=>"SoupShop","hotel_soundcheck"=>"HotelSoundcheck",_=>null};
     private void LoadManual()
     {
         var s=GetNode<GameSession>("/root/GameSession");
