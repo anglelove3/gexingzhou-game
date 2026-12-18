@@ -90,7 +90,7 @@ public partial class AudioDirector : Node
         if(!ready)return;
         StopTransient();
         Loop(music,MusicStream,"music");
-        var environment=sceneId is "soup_shop" or "memory_soup_table"?IndoorStream:sceneId=="convenience_street"?StreetStream:OutdoorStream;
+        var environment=sceneId is "soup_shop" or "memory_soup_table" or "hotel_soundcheck"?IndoorStream:sceneId=="convenience_street"?StreetStream:OutdoorStream;
         if(ambience.Stream==null||!ambience.Playing){changingAmbience=false;Loop(ambience,environment,"environment:"+sceneId);}
         else if(ambience.Stream!=environment){nextAmbience=environment;nextAmbienceName="environment:"+sceneId;changingAmbience=true;}
         else changingAmbience=false;

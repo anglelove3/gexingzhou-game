@@ -97,8 +97,15 @@ public partial class GameSession : Node
         else if(what==NotificationApplicationFocusIn)ApplicationFocused=true;
     }
     private readonly Dictionary<string,double> activeSeconds=new();
+    public const string HotelPreviewScene="hotel_soundcheck";
+    public const string HotelSaveBlockedMessage="酒店样板不写入存档，离店后可正常存档。";
+    public string? HotelReturnScene {get;private set;}
+    public Position2 HotelReturnPosition {get;private set;}
+    public bool InHotelPreview=>HotelReturnScene!=null;
+    public void BeginHotelPreview(string returnScene,Position2 returnPosition){if(InHotelPreview)return;HotelReturnScene=returnScene;HotelReturnPosition=returnPosition;}
+    public void EndHotelPreview(){HotelReturnScene=null;HotelReturnPosition=default;}
     public void UpdatePosition(Position2 position) => Snapshot=Snapshot with {PlayerPosition=position};
-    public void UpdateScene(string sceneId,Position2 position)=>Snapshot=Snapshot with {SceneId=sceneId,PlayerPosition=position};
+    public void UpdateScene(string sceneId,Position2 position){if(sceneId==HotelPreviewScene)return;Snapshot=Snapshot with {SceneId=sceneId,PlayerPosition=position};}
     public void BeginMemory(SceneReturnContext context,bool replay)
     {
         var m=MemorySession.Begin(Snapshot,context,replay);Snapshot=Snapshot with {MemoryState=m,ReturnContext=context,MemoryOrdinal=int.Parse(m.InstanceId.Split('-')[1]),MemoryVisitOrdinal=Snapshot.MemoryVisitOrdinal+1};
@@ -108,7 +115,7 @@ public partial class GameSession : Node
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit=false;GetTree().Root.CloseRequested+=RequestQuit;
-        foreach(var path in new[]{"res://scenes/Main.tscn","res://scenes/world/CommunityGate.tscn","res://scenes/world/ConvenienceStreet.tscn","res://scenes/world/SoupShop.tscn","res://scenes/world/MemorySoupTable.tscn","res://scenes/combat/CombatDemo.tscn"})
+        foreach(var path in new[]{"res://scenes/Main.tscn","res://scenes/world/CommunityGate.tscn","res://scenes/world/ConvenienceStreet.tscn","res://scenes/world/SoupShop.tscn","res://scenes/world/MemorySoupTable.tscn","res://scenes/world/HotelSoundcheck.tscn","res://scenes/combat/CombatDemo.tscn"})
             if(GD.Load<PackedScene>(path) is {} scene)sceneResources[path]=scene;
         var result=ContentCatalog.LoadText(name => Godot.FileAccess.GetFileAsString("res://content/vs01/"+name));
         Catalog=result.Catalog; ContentError=string.Join("\n",result.Errors);
@@ -169,12 +176,12 @@ public partial class GameSession : Node
         public string? Validate(WorldSnapshot snapshot)=>"导航数据不可用，未保存；原档保留。";
         public LoadResult Read(string json)=>new(LoadStatus.Corrupt,null,"导航数据不可用，原档保留。");
     }
-    public void NewGame(){Snapshot=SaveV5Codec.CreateNew(Options,Navigation);activeSeconds.Clear();PendingRestore=null;Flow=FlowState.Field;ResetCalendar();SaveMessage="";}
+    public void NewGame(){Snapshot=SaveV5Codec.CreateNew(Options,Navigation);activeSeconds.Clear();PendingRestore=null;Flow=FlowState.Field;ResetCalendar();EndHotelPreview();SaveMessage="";}
     public RestoreResult Restore(WorldSnapshot snapshot)
     {
         var error=Saves.ValidateSnapshot(snapshot);if(error!=null)return new(false,error);
         Snapshot=ResumePolicy.Normalize(snapshot) with {Settings=Options};activeSeconds.Clear();foreach(var time in Snapshot.SceneActiveMilliseconds)activeSeconds[time.Key]=time.Value/1000.0;
-        Flow=Snapshot.SceneId=="memory_soup_table"?FlowState.Memory:FlowState.Field;PendingRestore=null;ResetCalendar();return new(true);
+        Flow=Snapshot.SceneId=="memory_soup_table"?FlowState.Memory:FlowState.Field;PendingRestore=null;ResetCalendar();EndHotelPreview();return new(true);
     }
     public CalendarPreview PreviewCalendarAction(string actionId)
     {
@@ -225,8 +232,8 @@ public partial class GameSession : Node
     {
         var r=Recorder.TryAppend(new(){PlaythroughId=Snapshot.PlaythroughId,SceneId=Snapshot.SceneId,EventId=id,OpportunityId=opportunity,ChoiceCode=choice.ToLowerInvariant(),CheckpointId=JsonNamingPolicy.SnakeCaseLower.ConvertName(Snapshot.Stage.ToString()),ActiveMilliseconds=Snapshot.SceneActiveMilliseconds.GetValueOrDefault(Snapshot.SceneId)});if(!r.Success)EventWarning=r.Message;
     }
-    public SaveResult SaveCheckpoint(){var r=Saves.Save(Snapshot);SaveMessage=r.Success?"":r.Message;return r;}
-    public SaveResult SaveManual(){var r=ManualSaves.Save(Snapshot);SaveMessage=r.Message;return r;}
+    public SaveResult SaveCheckpoint(){if(InHotelPreview)return new(false,HotelSaveBlockedMessage);var r=Saves.Save(Snapshot);SaveMessage=r.Success?"":r.Message;return r;}
+    public SaveResult SaveManual(){if(InHotelPreview){SaveMessage=HotelSaveBlockedMessage;return new(false,HotelSaveBlockedMessage);}var r=ManualSaves.Save(Snapshot);SaveMessage=r.Message;return r;}
     public SaveResult RecordBout(StoryBout bout)
     {
         var bouts=Snapshot.Bouts??Array.Empty<StoryBout>();
@@ -277,6 +284,7 @@ public partial class GameSession : Node
     public void AdvanceClock(double delta)
     {
         if(!double.IsFinite(delta)||delta<0)return;
+        if(InHotelPreview)return;
         if(Flow is FlowState.Field or FlowState.Memory){var scene=Snapshot.SceneId;activeSeconds[scene]=activeSeconds.GetValueOrDefault(scene)+delta;var times=new Dictionary<string,long>(Snapshot.SceneActiveMilliseconds){[scene]=(long)Math.Round(activeSeconds[scene]*1000)};Snapshot=Snapshot with {SceneActiveMilliseconds=times};}
         if(Catalog==null||Snapshot.Stage>=SliceStage.CandyHeyPending)return;
         var p=Catalog.Parameters;var inv=InvitationClock.Advance(Snapshot.InvitationState,delta,Flow==FlowState.Field,p["invitation.voice_delay"],p["invitation.call_delay"],p["invitation.car_fallback"]);
