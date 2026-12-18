@@ -406,8 +406,8 @@ public partial class CombatArena : Node2D
         CombatState.Down or CombatState.Dead => 9,
         CombatState.Rising => 10,
         CombatState.Hurt => 7,
-        CombatState.Attack => f.AttackFrame < f.Attack!.Startup ? f.Attack.IsLight || f.Attack.Id == "enemy_jab" ? 2 : 4 :
-            f.ActivePulse >= 0 ? f.Attack.IsLight || f.Attack.Id == "enemy_jab" ? 3 : 5 : 6,
+        CombatState.Attack => f.AttackFrame < f.Attack!.Startup ? f.Attack.IsLight || f.Attack.Id is "enemy_jab" or "enemy_double" ? 2 : 4 :
+            f.ActivePulse >= 0 ? f.Attack.IsLight || f.Attack.Id is "enemy_jab" or "enemy_double" ? 3 : 5 : 6,
         _ => f.IsMoving && Match!.TickCount % 24 < 12 ? 11 : 0
     };
 

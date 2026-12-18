@@ -103,12 +103,12 @@ public partial class SmokeHarness
             Require(demo.Progress.Completed.Contains(wave.Id), "Reward was not saved " + wave.Id);
             GD.Print($"COMBAT_KEYBOARD_WAVE {wave.Id} xp={demo.Progress.Experience} hp={finished.Player.Health} seconds={finished.Statistics.ActiveSeconds:0.0}");
         }
-        Require(demo.Progress.Experience == 480 && demo.Progress.Owned.Count == 9, "Complete growth/equipment missing");
+        Require(demo.Progress.Experience == 1170 && demo.Progress.Owned.Count == 9, "Complete growth/equipment missing");
         Require(story == System.Text.Json.JsonSerializer.Serialize(GetNode<GameSession>("/root/GameSession").Snapshot), "Combat changed story snapshot");
         await Capture("combat-complete-equipment");
         demo.Free(); await Frames(3);
         var loaded = scene.Instantiate<CombatDemo>(); AddChild(loaded); await Frames(3);
-        Require(loaded.Progress.Experience == 480 && loaded.Progress.CompletedRun, "Completed combat progress failed to resume");
+        Require(loaded.Progress.Experience == 1170 && loaded.Progress.CompletedRun, "Completed combat progress failed to resume");
         loaded.GetNode<Button>("Prepare/Footer/Content/Actions/Reset").EmitSignal(Button.SignalName.Pressed); await Frames(2);
         loaded.GetNode<Button>("Choices/Panel/Content/Options/Option1").EmitSignal(Button.SignalName.Pressed); await Frames(3);
         Require(loaded.Progress.Experience == 0 && loaded.StartWave(), "Concurrent fixture reset failed");
@@ -132,9 +132,9 @@ public partial class SmokeHarness
             ApplyInput(CombatAutomation.Decide(loaded.Match)); await Frames(1);
         }
         foreach (var key in pressed.ToArray()) SetKey(key, false);
-        Require(advanced && loaded.Progress.Experience == 60, "Concurrent newer save did not resolve pending reward");
+        Require(advanced && loaded.Progress.Experience == 110, "Concurrent newer save did not resolve pending reward");
         loaded.GetNode<Button>("Result/Panel/Scroll/Content/Continue").EmitSignal(Button.SignalName.Pressed); await Frames(2);
-        Require(loaded.Screen == "prepare" && loaded.Progress.Experience == 60, "Concurrent settlement blocked navigation");
+        Require(loaded.Screen == "prepare" && loaded.Progress.Experience == 110, "Concurrent settlement blocked navigation");
         GD.Print("COMBAT_CONCURRENT_REWARD_PASS NewerProgressIncludesReward NavigationAvailable");
         Require(loaded.StartWave(), "Cross-run fixture could not start");
         bool restarted = false;
@@ -165,7 +165,7 @@ public partial class SmokeHarness
         GD.Print("COMBAT_NEW_RUN_PASS RestartProtected OldCandidatePreserved NavigationAvailable");
         loaded.Free(); await Frames(3);
         session.SetOptions(oldOptions, false);
-        GD.Print("COMBAT_GROWTH_PASS SixWaves PhysicalKeys Level5 NineItems SavedResume StorySnapshotPreserved");
+        GD.Print("COMBAT_GROWTH_PASS AllWaves PhysicalKeys Level10 NineItems SavedResume StorySnapshotPreserved");
         GD.Print("COMBAT_ENTRY_PASS Keyboard Movement Attack Pause Focus Equipment SaveIsolation");
     }
 }

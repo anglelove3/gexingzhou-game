@@ -130,7 +130,7 @@ public partial class SmokeHarness
 
             KeyPress(Key.Q);
             await Until(() => match.Player.Attack?.IsAreaSkill == true, "startup");
-            Require(match.Player.Attack?.IsAreaSkill == true && match.Player.Stamina == 75, "Q did not start a paid area skill");
+            Require(match.Player.Attack?.IsAreaSkill == true && match.Player.Stamina == 82, "Q did not start a paid area skill");
             Require(match.Player.AttackFrame <= 1 && selectPose(match.Player) == 7,
                 "Q must lower its stance as soon as the sweep starts");
             var move = match.Player.Attack!;
@@ -174,7 +174,7 @@ public partial class SmokeHarness
                 var panel = "Result/Panel/Scroll/Content/";
                 var statistics = demo.GetNode<Label>(panel + "Statistics");
                 Require(statistics.Text.Contains("横扫双中次数 1", StringComparison.Ordinal) &&
-                    statistics.Text.Contains("范围伤害 27", StringComparison.Ordinal),
+                    statistics.Text.Contains("范围伤害 28", StringComparison.Ordinal),
                     "Fourth-wave results must show the actual Q double hits and damage");
                 Require(statistics.GetLineCount() == statistics.GetVisibleLineCount(), "Q statistics were clipped");
                 await Capture("area-result");
@@ -183,7 +183,7 @@ public partial class SmokeHarness
                 using var json = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(export));
                 var totals = json.RootElement.GetProperty("statistics");
                 Require(totals.GetProperty("AreaDoubleHits").GetInt32() == 1 &&
-                    totals.GetProperty("AreaDamage").GetInt32() == 27, "Q export differs from the result screen");
+                    totals.GetProperty("AreaDamage").GetInt32() == 28, "Q export differs from the result screen");
                 match.Enemies[0].ReceiveHit(match.Player, demo.Catalog.Move("light1") with { Power = 100 });
                 Require(match.Enemies[0].Health == 0 && readNameplates() == default,
                     "The remaining opponent must regain its regular nameplate position when the other is defeated");
@@ -313,7 +313,7 @@ public partial class SmokeHarness
             KeyPress(Key.J);
             for (var i = 0; i < 20 && match.Statistics.CriticalHits == 0; i++)
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            Require(match.Statistics.CriticalHits == 1 && before - enemy.Health == 18, "Visible J hit did not apply critical damage");
+            Require(match.Statistics.CriticalHits == 1 && before - enemy.Health == 19, "Visible J hit did not apply critical damage");
             await Capture("critical-hit");
             demo.Catalog.Waves[index] = configured;
         }

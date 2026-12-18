@@ -97,7 +97,7 @@ public partial class SmokeHarness
         await Select("开始约战");
         var guard = main.GetNodeOrNull<CombatDemo>("EveningDuel");
         Require(guard?.Match is { Wave.Id: "b1", Player.Stats.Weapon.Id: "stick" }, "Guard match must start with borrowed stick");
-        Require(guard!.Match!.Player.Stamina == 100, "First match must start at full stamina");
+        Require(guard!.Match!.Player.Stamina == 104, "First match must start at full stamina");
         var guardOpponent = guard.Match.Enemies.Single();
         guardOpponent.X = guard.Match.Player.X + 28;
         guardOpponent.Y = guard.Match.Player.Y;
@@ -108,7 +108,7 @@ public partial class SmokeHarness
         KeyPress(Key.Escape);
         await Frames(3);
         Require(task.Text.Contains("2/6") && task.Text.Contains("疲劳 30"), "First attempt must charge time and fatigue once");
-        RequireVisibleText(notice, "下场开局耐力 70/100");
+        RequireVisibleText(notice, "下场开局耐力 74/104");
 
         await WalkTo(430, 455);
         await Select("观察快手梁");
@@ -123,8 +123,8 @@ public partial class SmokeHarness
         await Select("快手梁");
         await Select("开始约战");
         var quick = main.GetNodeOrNull<CombatDemo>("EveningDuel");
-        Require(quick?.Match is { Wave.Id: "a1", Player.Stats.Weapon.Id: "wraps" } && quick.Match.Player.Stamina < 75,
-            "Second match must open near 70 stamina with the default weapon");
+        Require(quick?.Match is { Wave.Id: "a1", Player.Stats.Weapon.Id: "wraps" } && quick.Match.Player.Stamina is >= 74 and < 79,
+            "Second match must open near 74 stamina with the default weapon");
         var quickBout = quick!.Match!;
         var quickTarget = quickBout.Enemies.Single();
         var quickHint = quick.GetNode<Label>("Hud/Wave");
@@ -169,7 +169,7 @@ public partial class SmokeHarness
         await WalkTo(1500, 520);
         await WaitUntil(() => main.World.SceneId == "soup_shop" && session.Flow == FlowState.Field, "evening soup entry");
         await WalkTo(400, 430);
-        RequireVisibleText(choiceTitle, "70/100 → 90/100");
+        RequireVisibleText(choiceTitle, "74/104 → 94/104");
         await Capture("evening-rest-preview");
         KeyPress(Key.Escape);
         await Frames(3);
@@ -187,8 +187,8 @@ public partial class SmokeHarness
         await Select("钟不动");
         await Select("开始约战");
         var rested = main.GetNodeOrNull<CombatDemo>("EveningDuel");
-        Require(rested?.Match is { Wave.Id: "b1" } && rested.Match.Player.Stamina is >= 90 and < 93,
-            "Rest after quick first must open the guard bout near 90 with the default weapon");
+        Require(rested?.Match is { Wave.Id: "b1" } && rested.Match.Player.Stamina is >= 94 and < 97,
+            "Rest after quick first must open the guard bout near 94 with the default weapon");
         var restedMatch = rested!.Match!;
         var restedTarget = restedMatch.Enemies.Single();
         restedTarget.X = restedMatch.Player.X + 28;
@@ -201,7 +201,7 @@ public partial class SmokeHarness
         await WaitUntil(() => restedTarget.Health < beforeCharge, "charged hit on guard in the evening");
         restedMatch.Player.ReceiveHit(restedMatch.Enemies[0], rested.Catalog.Move("light1") with { Power = 100 });
         await WaitUntil(() => main.Dialogue.IsOpen, "evening loss settlement");
-        Require(end.Text.Contains("汤店休息") && end.Text.Contains("开局耐力 90") && end.Text.Contains("胜利") && end.Text.Contains("落败"),
+        Require(end.Text.Contains("汤店休息") && end.Text.Contains("开局耐力 94") && end.Text.Contains("胜利") && end.Text.Contains("落败"),
             "Rest benefits and both resolved results must be visible in the summary");
         Require(end.Text.StartsWith("钟不动：「那下蓄力", StringComparison.Ordinal),
             "A genuine charged hit must lead the summary without replacing the loss result");

@@ -240,7 +240,7 @@ public partial class SmokeHarness
             Require(credited.Status == LoadStatus.Loaded && credited.Progress!.Validate(catalog) == null, "The credited practice progress must stay valid");
             if (round == 1)
             {
-                Require(credited.Progress!.Completed.Contains("a1") && credited.Progress.Experience == 30 && session.Snapshot.Bouts!.Last().GrowthCredited,
+                Require(credited.Progress!.Completed.Contains("a1") && credited.Progress.Experience == 50 && session.Snapshot.Bouts!.Last().GrowthCredited,
                     "A story win must credit the unlocked independent wave");
                 creditedBytes = System.IO.File.ReadAllBytes(combatPath);
             }

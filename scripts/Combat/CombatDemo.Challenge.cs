@@ -8,7 +8,7 @@ public partial class CombatDemo
     private bool challengeSavePending;
     private string? historyRecoveryId;
     public CombatChallengeRecord? ChallengeRecord => challenge?.Record;
-    private const string ChallengeRules = "通关后街头连战 · 六波\n5级，整轮锁定当前装备；生命逐波继承，每波耐力回满。\n失败或退出后从第一波重新挑战。完成后记录成绩，成长沿用普通练习。";
+    private string ChallengeRules => $"通关后街头连战 · {Catalog.Waves.Count} 波\n{Catalog.Levels.Length}级，整轮锁定当前装备；生命逐波继承，每波耐力回满。\n失败或退出后从第一波重新挑战。完成后记录成绩，成长沿用普通练习。";
 
     private void BindChallengeUi()
     {
@@ -60,13 +60,13 @@ public partial class CombatDemo
         ChangeScreen("result");
         var record = challenge.Record;
         var saved = SaveChallenge();
-        GetNode<Label>(ResultPath + "Title").Text = record.Outcome == ChallengeOutcome.Won ? "六波连战完成" :
+        GetNode<Label>(ResultPath + "Title").Text = record.Outcome == ChallengeOutcome.Won ? "连战完成" :
             record.Outcome == ChallengeOutcome.Lost ? "本次连战结束" : "连战波次完成";
-        GetNode<Label>(ResultPath + "Reward").Text = $"已完成 {record.CompletedWaves}/6 波 · 剩余生命 {Match!.Player.Health}/{Match.Player.Stats.Health}\n" +
+        GetNode<Label>(ResultPath + "Reward").Text = $"已完成 {record.CompletedWaves}/{Catalog.Waves.Count} 波 · 剩余生命 {Match!.Player.Health}/{Match.Player.Stats.Health}\n" +
             (record.Outcome == ChallengeOutcome.Running ? "下一波继承当前生命，耐力回满。装备保持开场快照。" : "本次成绩保留，可以回准备界面调整装备。");
         GetNode<Label>(ResultPath + "Statistics").Text = StatisticsText(Match) + $"\n连战累计战斗总时间 {record.TotalSeconds:0.0} 秒";
         GetNode<Button>(ResultPath + "Continue").Text = saved ? record.Outcome == ChallengeOutcome.Running ? "继续下一波" : "返回准备界面" : "重试保存并继续";
-        GetNode<Button>(ResultPath + "Retry").Text = "重新挑战六波";
+        GetNode<Button>(ResultPath + "Retry").Text = "重新挑战全部波次";
         GetNode<Button>(ResultPath + "Retry").Disabled = !saved;
         BindFocus(ResultPath, new[] { "Continue", "Retry", "Export", "Menu" });
     }
@@ -88,7 +88,7 @@ public partial class CombatDemo
         {
             ChangeScreen("result");
             GetNode<Label>(ResultPath + "Title").Text = "挑战已结束，记录待保存";
-            GetNode<Label>(ResultPath + "Reward").Text = $"已完成 {challenge.Record.CompletedWaves}/6 波，保存后可返回准备界面。";
+            GetNode<Label>(ResultPath + "Reward").Text = $"已完成 {challenge.Record.CompletedWaves}/{Catalog.Waves.Count} 波，保存后可返回准备界面。";
             GetNode<Label>(ResultPath + "Statistics").Text = Match == null ? "" : StatisticsText(Match);
             GetNode<Button>(ResultPath + "Continue").Text = "重试保存并返回";
             GetNode<Button>(ResultPath + "Retry").Disabled = true;
@@ -127,11 +127,11 @@ public partial class CombatDemo
         foreach (var record in history.Records.Take(8))
         {
             var status = record.Outcome switch { ChallengeOutcome.Won => "完成", ChallengeOutcome.Lost => "失败", ChallengeOutcome.Abandoned => "主动结束", _ => "中断" };
-            var frozenCatalog = CombatCatalog.Parse(record.ConfigJson);
+            var frozenCatalog = CombatCatalog.ParseAny(record.ConfigJson);
             var names = record.Progress.Equipment.Values.Select(id => frozenCatalog.Item(id).Name);
-            lines.Add($"{record.StartedAt.ToOffset(TimeSpan.FromHours(8)):MM-dd HH:mm} · {status} {record.CompletedWaves}/6 · {record.TotalSeconds:0.0}秒\n{string.Join(" / ", names)} · {record.BalanceVersion}");
+            lines.Add($"{record.StartedAt.ToOffset(TimeSpan.FromHours(8)):MM-dd HH:mm} · {status} {record.CompletedWaves}/{frozenCatalog.Waves.Count} · {record.TotalSeconds:0.0}秒\n{string.Join(" / ", names)} · {record.BalanceVersion}");
         }
-        if (history.Records.Count == 0) lines.Add("暂无挑战记录，普通六波通关后可开始连战。");
+        if (history.Records.Count == 0) lines.Add("暂无挑战记录，完成普通练习全部波次后可开始连战。");
         lines.AddRange(history.Issues.Take(4));
         historyRecoveryId = null;
         foreach (var issue in history.Issues.Take(4))
@@ -142,7 +142,7 @@ public partial class CombatDemo
         }
         ChangeScreen("history");
         GetNode<Label>(ResultPath + "Title").Text = "街头连战记录";
-        GetNode<Label>(ResultPath + "Reward").Text = best == null ? "当前配置与装备尚无六波完成成绩。" : $"当前配置/装备最快六波 {best.TotalSeconds:0.0} 秒";
+        GetNode<Label>(ResultPath + "Reward").Text = best == null ? "当前配置与装备尚无全部波次完成成绩。" : $"当前配置/装备最快完成全部波次 {best.TotalSeconds:0.0} 秒";
         GetNode<Label>(ResultPath + "Statistics").Text = string.Join("\n\n", lines);
         GetNode<Label>(ResultPath + "Message").Text = "";
         GetNode<Button>(ResultPath + "Continue").Text = "返回准备界面";

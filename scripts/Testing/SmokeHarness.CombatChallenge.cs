@@ -35,7 +35,7 @@ public partial class SmokeHarness
             if (down && keys.Add(key)) Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
         }
         int previousHealth = demo.Match!.Player.Health;
-        for (int wave = 0; wave < 6; wave++)
+        for (int wave = 0; wave < demo.Catalog.Waves.Count; wave++)
         {
             Require(demo.Match!.Player.Health == previousHealth, "Challenge health inheritance changed");
             Require(demo.Match.Player.Stamina == demo.Match.Player.Stats.Stamina, "Challenge stamina did not reset");
@@ -111,7 +111,7 @@ public partial class SmokeHarness
         demo.GetNode<Button>("Result/Panel/Scroll/Content/Continue").EmitSignal(Button.SignalName.Pressed); await Frames(2);
         Require(demo.Screen == "prepare", "History return failed");
         demo.Free(); await Frames(3); session.SetOptions(oldOptions, false);
-        GD.Print("COMBAT_CHALLENGE_PASS LockedEntry KeyboardSixWaves Snapshot HealthCarry StaminaReset SaveRetry ConcurrentRestart History");
+        GD.Print("COMBAT_CHALLENGE_PASS LockedEntry KeyboardAllWaves Snapshot HealthCarry StaminaReset SaveRetry ConcurrentRestart History");
     }
 
     private async Task ChallengeExitFailureChecks(CombatDemo demo, string directory)
