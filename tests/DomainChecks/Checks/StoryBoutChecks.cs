@@ -55,8 +55,9 @@ public static class StoryBoutChecks
         tests.Add(("StoryBout", "EnemyNamesMatchStoryOpponents", () =>
         {
             var catalog = CombatChecks.Catalog();
-            foreach (var enemy in catalog.Enemies)
-                Check.True(enemy.Name == StoryOpponents.Name(enemy.Id), enemy.Id + " 的配置名应与外号一致");
+            Check.Equal(6, catalog.Enemies.Count);
+            foreach (var id in StoryOpponents.All)
+                Check.True(catalog.Enemies.Any(enemy => enemy.Id == id && enemy.Name == StoryOpponents.Name(id)), id + " 的配置名应与外号一致");
         }));
         tests.Add(("StoryBout", "PolicyAcceptsSequentialBouts", () =>
         {

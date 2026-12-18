@@ -42,16 +42,16 @@ public static class CombatChallengeChecks
             Check.Equal(0, next.Player.RiposteRemaining);
             Check.Equal(c.ConfigHash, challenge.Record.ConfigHash);
         }));
-        tests.Add(("CombatChallenge", "SixWavesAndAbandon", () =>
+        tests.Add(("CombatChallenge", "AllWavesAndAbandon", () =>
         {
             var c = CombatChecks.Catalog(); var challenge = CombatChallenge.Start(c, Complete(c));
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < c.Waves.Count; i++)
             {
                 var match = challenge.CreateMatch(); Win(match); challenge.FinishWave(match);
-                if (i < 5) challenge.Continue();
+                if (i < c.Waves.Count - 1) challenge.Continue();
             }
             Check.Equal(ChallengeOutcome.Won, challenge.Record.Outcome);
-            Check.Equal(6, challenge.Record.CompletedWaves);
+            Check.Equal(c.Waves.Count, challenge.Record.CompletedWaves);
             Check.Equal<string?>(null, challenge.Record.Validate());
             Check.Throws<InvalidOperationException>(() => challenge.Continue());
             var exited = CombatChallenge.Start(c, Complete(c)); exited.CreateMatch(); exited.End(); exited.End();
@@ -126,6 +126,25 @@ public static class CombatChallengeChecks
                 Check.Equal(1, history.Records.Count); Check.Equal(1, history.Issues.Count);
                 Check.Equal(b.Record.AttemptId, history.Records[0].AttemptId);
             }
+        }));
+        tests.Add(("CombatChallenge", "LegacySixWaveRecordStillValid", () =>
+        {
+            var legacy = CombatCatalog.ParseLegacy(File.ReadAllText("content/combat/compat/combat-0.1.json"));
+            var record = CombatChallenge.Start(legacy, Complete(legacy)).Record;
+            Check.Equal<string?>(null, record.Validate());
+            Check.Equal<string?>(null, record.Copy().Validate());
+        }));
+        tests.Add(("CombatChallenge", "RejectsWavesBeyondCatalog", () =>
+        {
+            var c = CombatChecks.Catalog(); var challenge = CombatChallenge.Start(c, Complete(c));
+            for (int i = 0; i < c.Waves.Count; i++)
+            {
+                var match = challenge.CreateMatch(); Win(match); challenge.FinishWave(match);
+                if (i < c.Waves.Count - 1) challenge.Continue();
+            }
+            var record = challenge.Record;
+            Check.Equal<string?>(null, record.Validate());
+            Check.Equal("挑战波次记录异常。", (record with { Waves = record.Waves.Append(record.Waves[^1]).ToList() }).Validate());
         }));
     }
 }

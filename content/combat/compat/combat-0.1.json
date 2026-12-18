@@ -1,0 +1,363 @@
+{
+  "version": "combat-0.1",
+  "balanceVersion": "combat-punch-kick-0.1",
+  "splitControls": true,
+  "impactFeedback": true,
+  "growth": {
+    "health": 100, "attack": 14, "defense": 8, "stamina": 100,
+    "recovery": 24, "moveSpeed": 180, "dodgeSeconds": 0.34,
+    "levelHealth": 12, "levelAttack": 2, "levelDefense": 2, "levelStamina": 5
+  },
+  "levels": [
+    0,
+    60,
+    160,
+    300,
+    480
+  ],
+  "items": [
+    {
+      "id": "wraps",
+      "perfectGuardFrames": 6,
+      "riposteFrames": 90,
+      "riposteCooldown": 120,
+      "ripostePower": 1.25,
+      "name": "旧护手",
+      "slot": "weapon",
+      "description": "均衡出手。进入防御前6帧成功格挡，90帧内下一次轻击一伤害×1.25；触发冷却120帧，空挥消耗机会。"
+    },
+    {
+      "id": "gloves",
+      "comboStaminaRestore": 6,
+      "name": "轻拳套",
+      "slot": "weapon",
+      "attack": -2,
+      "lightTime": 0.85,
+      "lightCost": 0.75,
+      "reach": 0.9,
+      "heavyPower": 0.75,
+      "description": "轻击更快、更省耐力，重击与距离较弱。双拳所接正踢有效命中返还6耐力，每次出手最多一次。"
+    },
+    {
+      "id": "stick",
+      "guardBreakPower": 1.2,
+      "chargedExtraCost": 4,
+      "name": "练习短棍",
+      "slot": "weapon",
+      "attack": 4,
+      "attackTime": 1.2,
+      "attackCost": 1.25,
+      "reach": 1.3,
+      "heavyPower": 1.1,
+      "description": "距离与重击收益提高，出手更慢且费耐力。蓄力正面命中防御姿态目标额外伤害×1.20，蓄力出招额外耗4耐力。"
+    },
+    {
+      "id": "jacket",
+      "name": "日常外套",
+      "slot": "coat",
+      "defense": 8,
+      "description": "基础防护，保持移动速度。"
+    },
+    {
+      "id": "canvas",
+      "name": "帆布上衣",
+      "slot": "coat",
+      "defense": 4,
+      "stamina": 12,
+      "description": "防护较轻，支持更长的连续进攻。"
+    },
+    {
+      "id": "padded",
+      "name": "加厚夹克",
+      "slot": "coat",
+      "defense": 16,
+      "move": 0.92,
+      "description": "提高防护，移动速度降低。"
+    },
+    {
+      "id": "trainers",
+      "name": "旧运动鞋",
+      "slot": "shoes",
+      "description": "均衡步伐与闪避恢复。"
+    },
+    {
+      "id": "light",
+      "name": "轻便鞋",
+      "slot": "shoes",
+      "health": -8,
+      "move": 1.1,
+      "description": "提高走位速度，最大生命降低8点。"
+    },
+    {
+      "id": "steady",
+      "name": "稳步鞋",
+      "slot": "shoes",
+      "dodgeAdjustment": -0.06,
+      "recovery": -2,
+      "move": 0.95,
+      "description": "闪避收势缩短0.06秒，恢复与移动较慢。"
+    }
+  ],
+  "moves": [
+    {
+      "id": "light1",
+      "hitstopFrames": 2,
+      "dodgeCancelRecoveryFrames": 4,
+      "name": "轻击一",
+      "power": 0.8,
+      "startup": 7,
+      "active": 4,
+      "recovery": 12,
+      "cost": 12,
+      "reach": 58,
+      "depth": 22,
+      "stun": 0.2,
+      "push": 10
+    },
+    {
+      "id": "light2",
+      "hitstopFrames": 3,
+      "dodgeCancelRecoveryFrames": 4,
+      "name": "轻击二",
+      "power": 0.9,
+      "startup": 8,
+      "active": 4,
+      "recovery": 14,
+      "cost": 12,
+      "reach": 58,
+      "depth": 22,
+      "stun": 0.23,
+      "push": 12
+    },
+    {
+      "id": "light3",
+      "hitstopFrames": 4,
+      "dodgeCancelRecoveryFrames": 4,
+      "name": "轻击三",
+      "power": 1.1,
+      "startup": 10,
+      "active": 5,
+      "recovery": 20,
+      "cost": 18,
+      "reach": 58,
+      "depth": 22,
+      "stun": 0.32,
+      "push": 24
+    },
+    {
+      "id": "heavy",
+      "hitstopFrames": 5,
+      "name": "重击",
+      "power": 1.8,
+      "startup": 16,
+      "active": 5,
+      "recovery": 24,
+      "cost": 20,
+      "reach": 68,
+      "depth": 24,
+      "stun": 0.36,
+      "push": 30
+    },
+    {
+      "id": "charged",
+      "hitstopFrames": 7,
+      "name": "蓄力重击",
+      "power": 2.4,
+      "startup": 16,
+      "active": 6,
+      "recovery": 28,
+      "cost": 28,
+      "reach": 72,
+      "depth": 26,
+      "stun": 0.36,
+      "push": 42
+    },
+    {
+      "id": "sweep",
+      "name": "低扫腿",
+      "hitstopFrames": 4,
+      "power": 0.75,
+      "startup": 7,
+      "active": 5,
+      "recovery": 19,
+      "cost": 24,
+      "reach": 68,
+      "depth": 22,
+      "stun": 0.2,
+      "push": 10
+    },
+    {
+      "id": "round_sweep",
+      "name": "回身横扫",
+      "power": 0.9,
+      "startup": 12,
+      "active": 4,
+      "recovery": 24,
+      "cost": 30,
+      "cooldownFrames": 90,
+      "hitstopFrames": 3,
+      "reach": 72,
+      "depth": 34,
+      "stun": 0.16,
+      "push": 0
+    },
+    {
+      "id": "ground_stomp",
+      "name": "踏地震步",
+      "power": 0.65,
+      "startup": 8,
+      "active": 2,
+      "recovery": 20,
+      "cost": 34,
+      "cooldownFrames": 132,
+      "hitstopFrames": 4,
+      "reach": 51,
+      "depth": 32,
+      "stun": 0.38,
+      "push": 0
+    },
+    {
+      "id": "opening_palms",
+      "name": "推掌开路",
+      "power": 0.8,
+      "startup": 15,
+      "active": 3,
+      "recovery": 22,
+      "cost": 38,
+      "cooldownFrames": 156,
+      "hitstopFrames": 4,
+      "reach": 104,
+      "depth": 32,
+      "stun": 0.18,
+      "push": 36
+    }
+  ],
+  "enemies": [
+    {
+      "id": "quick",
+      "name": "快手梁",
+      "health": 72,
+      "attack": 12,
+      "defense": 6,
+      "speed": 165,
+      "warning": 0.45,
+      "interval": 1.35
+    },
+    {
+      "id": "guard",
+      "guardFrames": 72,
+      "name": "钟不动",
+      "health": 104,
+      "attack": 16,
+      "defense": 18,
+      "speed": 120,
+      "warning": 0.7,
+      "interval": 1.9
+    },
+    {
+      "id": "roamer",
+      "name": "泥鳅",
+      "health": 82,
+      "attack": 14,
+      "defense": 8,
+      "speed": 190,
+      "warning": 0.6,
+      "interval": 1.65
+    },
+    {
+      "id": "leader",
+      "name": "周哥",
+      "health": 240,
+      "attack": 24,
+      "defense": 22,
+      "speed": 150,
+      "warning": 0.7,
+      "interval": 1.8
+    }
+  ],
+  "waves": [
+    {
+      "id": "a1",
+      "name": "一 · 拳脚对练",
+      "hint": "贴近快拳手并对齐脚底。J、J 后按 K 正踢；第二拳命中可用下＋K 接低扫。",
+      "footwork": true,
+      "sweepEarlyBufferFrames": 4,
+      "enemies": [
+        "quick"
+      ],
+      "experience": 30,
+      "items": []
+    },
+    {
+      "id": "a2",
+      "name": "一 · 留出退路",
+      "hint": "L正面防御，Space闪避。看见预警后再判断，留意耐力。",
+      "enemies": [
+        "quick"
+      ],
+      "experience": 30,
+      "items": [
+        "gloves",
+        "canvas"
+      ]
+    },
+    {
+      "id": "b1",
+      "name": "二 · 破解守势",
+      "hint": "守势一开始就按住 U，边靠近边蓄力，松开破开正面防御。也可纵深绕到侧后方。",
+      "enemies": [
+        "guard"
+      ],
+      "experience": 50,
+      "items": [
+        "stick"
+      ]
+    },
+    {
+      "id": "b2",
+      "name": "二 · 走位与节奏",
+      "hint": "引近两人，再用 Q 回身横扫。J 有效命中偶尔暴击。",
+      "areaSkill": true,
+      "laneBlocking": true,
+      "criticalChance": 0.1,
+      "criticalMultiplier": 1.5,
+      "enemies": [
+        "roamer",
+        "quick"
+      ],
+      "experience": 50,
+      "items": [
+        "light"
+      ]
+    },
+    {
+      "id": "c1",
+      "additionalAreaSkills": true,
+      "sweepPowerMultiplier": 1.2,
+      "name": "三 · 应对围攻",
+      "hint": "聚拢时 Q 回身横扫 · 贴身 E 踏地震步 · 正面 R 推掌开路。遇到正面格挡可蓄力 U。",
+      "areaSkill": true,
+      "enemies": [
+        "guard",
+        "roamer",
+        "quick"
+      ],
+      "experience": 140,
+      "items": [
+        "padded",
+        "steady"
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "三 · 领队",
+      "hint": "领队循环使用单拳、二连和重击。两次有效重击能将他击倒。",
+      "enemies": [
+        "leader",
+        "quick"
+      ],
+      "experience": 180,
+      "items": []
+    }
+  ]
+}

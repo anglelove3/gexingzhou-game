@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace GeXingzhou.Domain;
 
@@ -50,6 +51,7 @@ public sealed record CombatMove
     public int HitstopFrames { get; init; }
     public int DodgeCancelRecoveryFrames { get; init; }
     public int CooldownFrames { get; init; }
+    public bool GuardPiercing { get; init; }
     public bool IsLight => Id.StartsWith("light", StringComparison.Ordinal);
     public bool IsAreaSkill => IsAreaMoveId(Id);
     public int Total => Startup + Active + Recovery;
@@ -66,6 +68,7 @@ public sealed record CombatEnemy
     public double Speed { get; init; }
     public double Warning { get; init; }
     public double Interval { get; init; }
+    public CombatEnemyBehavior? Behavior { get; init; }
 }
 
 public sealed record CombatWave
@@ -84,6 +87,49 @@ public sealed record CombatWave
     public string[] Enemies { get; init; } = Array.Empty<string>();
     public int Experience { get; init; }
     public string[] Items { get; init; } = Array.Empty<string>();
+    public Dictionary<string, string>? EnemyNames { get; init; }
+}
+
+public sealed record CombatAttackSpec
+{
+    public string Kind { get; init; } = "";
+    public double? Power { get; init; }
+    public double? WarningScale { get; init; }
+    public int? SecondHitOffset { get; init; }
+}
+
+public sealed record CombatRage
+{
+    public double HealthRatio { get; init; }
+    public double IntervalScale { get; init; }
+}
+
+public sealed record CombatEnemyBehavior
+{
+    [JsonRequired] public CombatAttackSpec[] Attacks { get; init; } = Array.Empty<CombatAttackSpec>();
+    [JsonRequired] public bool Guards { get; init; }
+    [JsonRequired] public int GuardFrames { get; init; } = 48;
+    [JsonRequired] public int RecoveryFrames { get; init; } = 22;
+    [JsonRequired] public bool Roams { get; init; }
+    [JsonRequired] public bool LaneDetour { get; init; }
+    [JsonRequired] public bool Counterable { get; init; }
+    [JsonRequired] public int KnockdownThreshold { get; init; } = 1;
+    [JsonRequired] public int StunCapFrames { get; init; }
+    [JsonRequired] public CombatRage? Rage { get; init; }
+}
+
+public sealed record CombatDifficulty
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public double DamageTaken { get; init; }
+    public double EnemyHealth { get; init; }
+    public double EnemyAttack { get; init; }
+    public double WarningScale { get; init; }
+    public double IntervalScale { get; init; }
+    public double GuardFramesScale { get; init; }
+    public double PermitGapScale { get; init; }
+    public double RetreatScale { get; init; }
 }
 
 public sealed record CombatStats(int Health, int Attack, int Defense, int Stamina,
@@ -98,9 +144,9 @@ public sealed class CombatCatalog
     public string BalanceVersion { get; init; } = "combat-base-0.1";
     public bool ImpactFeedback { get; init; }
     public bool SplitControls { get; init; }
-    [System.Text.Json.Serialization.JsonIgnore]
+    [JsonIgnore]
     public string ConfigHash { get; private set; } = "";
-    [System.Text.Json.Serialization.JsonIgnore]
+    [JsonIgnore]
     public string SourceJson { get; private set; } = "";
     public int[] Levels { get; init; } = Array.Empty<int>();
     public CombatGrowth? Growth { get; init; }
@@ -109,23 +155,57 @@ public sealed class CombatCatalog
     public List<CombatMove> Moves { get; init; } = new();
     public List<CombatEnemy> Enemies { get; init; } = new();
     public List<CombatWave> Waves { get; init; } = new();
+    public List<CombatDifficulty> Difficulties { get; init; } = new();
+    public List<CombatWave> Encounters { get; init; } = new();
 
-    public static CombatCatalog Parse(string json)
+    public static CombatCatalog Parse(string json) => Parse(json, false);
+    public static CombatCatalog ParseLegacy(string json) => Parse(json, true);
+
+    public static CombatCatalog ParseAny(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) throw new ArgumentException("战斗配置结构或版本异常。");
+            string? version = null;
+            foreach (var property in root.EnumerateObject())
+                if (string.Equals(property.Name, "version", StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.String)
+                    version = property.Value.GetString();
+            return version switch
+            {
+                "combat-0.2" => Parse(json, false),
+                "combat-0.1" => Parse(json, true),
+                _ => throw new ArgumentException("战斗配置结构或版本异常。")
+            };
+        }
+        catch (JsonException ex) { throw new ArgumentException("战斗配置无法解析。", ex); }
+    }
+
+    private static CombatCatalog Parse(string json, bool legacy)
     {
         try
         {
             var c = JsonSerializer.Deserialize<CombatCatalog>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            if (c == null || c.Version != "combat-0.1" || string.IsNullOrWhiteSpace(c.BalanceVersion) || c.Levels == null || c.Levels.Length != 5 || c.Levels[0] != 0 ||
+            if (c == null || c.Version != (legacy ? "combat-0.1" : "combat-0.2") || string.IsNullOrWhiteSpace(c.BalanceVersion) || c.Levels == null ||
+                c.Levels.Length != (legacy ? 5 : 10) || c.Levels[0] != 0 ||
                 c.Levels.Zip(c.Levels.Skip(1)).Any(pair => pair.First >= pair.Second) ||
                 c.Growth == null || c.Growth.Health <= 0 || c.Growth.Attack <= 0 || c.Growth.Defense < 0 || c.Growth.Stamina <= 0 ||
                 c.Growth.LevelHealth < 0 || c.Growth.LevelAttack < 0 || c.Growth.LevelDefense < 0 || c.Growth.LevelStamina < 0 ||
                 new[] { c.Growth.Recovery, c.Growth.MoveSpeed, c.Growth.DodgeSeconds }.Any(v => !double.IsFinite(v) || v <= 0) ||
                 c.Items == null || c.Moves == null || c.Enemies == null || c.Waves == null ||
-                c.Items.Count != 9 || c.Moves.Count is < 5 or > 9 || c.Enemies.Count != 4 || c.Waves.Count != 6 ||
+                c.Items.Count != 9 || c.Moves.Count is < 5 or > 9 ||
+                (legacy ? c.Enemies.Count != 4 || c.Waves.Count != 6 : c.Enemies.Count is < 6 or > 8 || c.Waves.Count is < 6 or > 10) ||
                 c.Items.Any(i => i == null) || c.Moves.Any(m => m == null) || c.Enemies.Any(e => e == null) || c.Waves.Any(w => w == null))
                 throw new ArgumentException("战斗配置结构或版本异常。");
-            Unique(c.Items.Select(i => i.Id)); Unique(c.Moves.Select(i => i.Id));
-            Unique(c.Enemies.Select(i => i.Id)); Unique(c.Waves.Select(i => i.Id));
+            Unique(c.Items.Select(i => i.Id)); Unique(c.Moves.Select(m => m.Id));
+            Unique(c.Enemies.Select(e => e.Id)); Unique(c.Waves.Select(w => w.Id));
+            if (!legacy)
+            {
+                if (c.Encounters == null || c.Encounters.Any(w => w == null)) throw new ArgumentException("遭遇配置异常。");
+                Unique(c.Encounters.Select(w => w.Id));
+                if (c.Encounters.Any(w => c.Waves.Any(v => v.Id == w.Id))) throw new ArgumentException("战斗配置ID重复或缺失。");
+            }
             foreach (var i in c.Items)
             {
                 var values = new[] { i.Move, i.LightTime, i.AttackTime, i.LightCost, i.AttackCost, i.Reach, i.HeavyPower };
@@ -147,10 +227,15 @@ public sealed class CombatCatalog
                     !double.IsFinite(m.Push) || m.Push < 0 || !m.IsAreaSkill && m.Push == 0 ||
                     (m.IsAreaSkill ? m.CooldownFrames is < 1 or > 600 : m.CooldownFrames != 0))
                     throw new ArgumentException("招式参数异常。");
-            foreach (var e in c.Enemies)
-                if (e.Health <= 0 || e.Attack <= 0 || e.Defense < 0 || e.GuardFrames is < 1 or > 300 ||
+            for (int index = 0; index < c.Enemies.Count; index++)
+            {
+                var e = c.Enemies[index];
+                if (e.Health <= 0 || e.Attack <= 0 || e.Defense < 0 || legacy && e.GuardFrames is < 1 or > 300 ||
                     new[] { e.Speed, e.Warning, e.Interval }.Any(v => !double.IsFinite(v) || v <= 0))
                     throw new ArgumentException("对手参数异常。");
+                if (!legacy && !ValidBehavior(e.Behavior)) throw new ArgumentException("对手行为参数异常。");
+                c.Enemies[index] = legacy ? e with { Behavior = LegacyBehavior(e) } : e with { GuardFrames = e.Behavior!.GuardFrames };
+            }
             foreach (var w in c.Waves)
                 if (w.Experience <= 0 || w.Enemies == null || w.Items == null || w.Enemies.Length is < 1 or > 3 ||
                     w.SweepEarlyBufferFrames is < 0 or > 4 || !w.Footwork && w.SweepEarlyBufferFrames > 0 ||
@@ -160,9 +245,36 @@ public sealed class CombatCatalog
                     !double.IsFinite(w.SweepPowerMultiplier) || w.SweepPowerMultiplier is < 1 or > 2 ||
                     !w.AreaSkill && (w.AdditionalAreaSkills || w.SweepPowerMultiplier != 1) ||
                     w.LaneBlocking && (w.Enemies.Length != 2 || !w.Enemies.Contains("quick") || !w.Enemies.Contains("roamer")) ||
-                    w.Enemies.Any(id => !c.Enemies.Any(e => e.Id == id)) || w.Items.Any(id => !c.Items.Any(i => i.Id == id)))
+                    w.Enemies.Any(id => !c.Enemies.Any(e => e.Id == id)) || w.Items.Any(id => !c.Items.Any(i => i.Id == id)) ||
+                    w.EnemyNames != null)
                     throw new ArgumentException("波次配置异常。");
             if (c.Waves.Sum(w => (long)w.Experience) != c.ExperienceCap) throw new ArgumentException("经验预算异常。");
+            if (!legacy)
+            {
+                if (c.Difficulties == null || c.Difficulties.Count != 3 || c.Difficulties.Any(d => d == null) ||
+                    !c.Difficulties.Select(d => d.Id).OrderBy(id => id, StringComparer.Ordinal).SequenceEqual(new[] { "challenge", "standard", "story" }))
+                    throw new ArgumentException("难度配置异常。");
+                foreach (var d in c.Difficulties)
+                    if (string.IsNullOrWhiteSpace(d.Name) ||
+                        !InRange(d.DamageTaken, .4, 2) || !InRange(d.EnemyHealth, .6, 1.6) || !InRange(d.EnemyAttack, .6, 1.6) ||
+                        !InRange(d.WarningScale, .6, 1.5) || !InRange(d.IntervalScale, .6, 1.5) || !InRange(d.GuardFramesScale, .6, 1.5) ||
+                        !InRange(d.PermitGapScale, .5, 2) || !InRange(d.RetreatScale, .5, 1.5) ||
+                        d.Id == "standard" && new[] { d.DamageTaken, d.EnemyHealth, d.EnemyAttack, d.WarningScale, d.IntervalScale, d.GuardFramesScale, d.PermitGapScale, d.RetreatScale }.Any(v => v != 1d))
+                        throw new ArgumentException("难度配置异常。");
+                if (c.Encounters == null || c.Encounters.Count is < 1 or > 4) throw new ArgumentException("遭遇配置异常。");
+                foreach (var w in c.Encounters)
+                    if (w == null || w.Experience != 0 || w.Enemies == null || w.Items == null || w.Items.Length != 0 ||
+                        w.Enemies.Length is < 1 or > 3 || w.LaneBlocking || w.SweepEarlyBufferFrames is < 0 or > 4 ||
+                        !w.Footwork && w.SweepEarlyBufferFrames > 0 ||
+                        !double.IsFinite(w.CriticalChance) || w.CriticalChance is < 0 or > 1 ||
+                        !double.IsFinite(w.CriticalMultiplier) || w.CriticalMultiplier is < 1 or > 4 ||
+                        w.CriticalChance > 0 && w.CriticalMultiplier <= 1 ||
+                        !double.IsFinite(w.SweepPowerMultiplier) || w.SweepPowerMultiplier is < 1 or > 2 ||
+                        !w.AreaSkill && (w.AdditionalAreaSkills || w.SweepPowerMultiplier != 1) ||
+                        w.Enemies.Any(id => !c.Enemies.Any(e => e.Id == id)) ||
+                        w.EnemyNames != null && w.EnemyNames.Any(pair => !w.Enemies.Contains(pair.Key) || string.IsNullOrWhiteSpace(pair.Value)))
+                        throw new ArgumentException("遭遇配置异常。");
+            }
             foreach (var id in new[] { "wraps", "jacket", "trainers" }) c.Item(id);
             foreach (var id in new[] { "light1", "light2", "light3", "heavy", "charged" }) c.Move(id);
             var hasSweep = c.SplitControls || c.Waves.Any(w => w.Footwork);
@@ -181,6 +293,33 @@ public sealed class CombatCatalog
         catch (JsonException ex) { throw new ArgumentException("战斗配置无法解析。", ex); }
     }
 
+    private static bool InRange(double value, double low, double high) => double.IsFinite(value) && value >= low && value <= high;
+    private static bool FiniteBetween(double value, double low, double high) => double.IsFinite(value) && value > low && value <= high;
+
+    private static bool ValidBehavior(CombatEnemyBehavior? b) =>
+        b != null && b.Attacks != null && b.Attacks.Length is >= 1 and <= 4 &&
+        b.Attacks.All(a => a != null && a.Kind is "jab" or "heavy" or "double" or "grab" or "feint" &&
+            (a.Power == null || FiniteBetween(a.Power.Value, 0, 4)) &&
+            (a.WarningScale == null || InRange(a.WarningScale.Value, .25, 2)) &&
+            (a.Kind == "double" ? a.SecondHitOffset == null || a.SecondHitOffset.Value is >= 1 and <= 60 : a.SecondHitOffset == null)) &&
+        b.GuardFrames is >= 1 and <= 300 && b.RecoveryFrames is >= 1 and <= 120 &&
+        b.KnockdownThreshold is >= 1 and <= 3 && b.StunCapFrames is >= 0 and <= 60 &&
+        (b.Rage == null || FiniteBetween(b.Rage.HealthRatio, 0, 1) && FiniteBetween(b.Rage.IntervalScale, 0, 4));
+
+    private static CombatEnemyBehavior LegacyBehavior(CombatEnemy e) => e.Id switch
+    {
+        "quick" => new() { Attacks = new[] { new CombatAttackSpec { Kind = "jab" } }, GuardFrames = e.GuardFrames, Counterable = true },
+        "guard" => new() { Attacks = new[] { new CombatAttackSpec { Kind = "heavy" } }, Guards = true, GuardFrames = e.GuardFrames, RecoveryFrames = 30 },
+        "roamer" => new() { Attacks = new[] { new CombatAttackSpec { Kind = "jab" } }, GuardFrames = e.GuardFrames, Roams = true, LaneDetour = true },
+        "leader" => new()
+        {
+            Attacks = new[] { new CombatAttackSpec { Kind = "jab" }, new CombatAttackSpec { Kind = "double", SecondHitOffset = 18 }, new CombatAttackSpec { Kind = "heavy", Power = 1.5, WarningScale = .85 } },
+            GuardFrames = e.GuardFrames, KnockdownThreshold = 2, StunCapFrames = 10,
+            Rage = new CombatRage { HealthRatio = .4, IntervalScale = 1.5 }
+        },
+        _ => new() { Attacks = new[] { new CombatAttackSpec { Kind = "jab" } }, GuardFrames = e.GuardFrames }
+    };
+
     private static void Unique(IEnumerable<string> ids)
     {
         var values = ids.ToArray();
@@ -191,14 +330,15 @@ public sealed class CombatCatalog
     public CombatItem Item(string id) => Items.FirstOrDefault(i => i.Id == id) ?? throw new ArgumentException("未知装备 " + id);
     public CombatMove Move(string id) => Moves.FirstOrDefault(i => i.Id == id) ?? throw new ArgumentException("未知招式 " + id);
     public CombatWave Wave(string id) => Waves.FirstOrDefault(i => i.Id == id) ?? throw new ArgumentException("未知波次 " + id);
+    public CombatDifficulty Difficulty(string id) => Difficulties.FirstOrDefault(d => d.Id == id) ?? throw new ArgumentException("未知难度 " + id);
+    public CombatDifficulty ResolveDifficulty(string? id) => string.IsNullOrWhiteSpace(id) ? Difficulty("standard") : Difficulty(id);
+    public CombatWave Encounter(string id) => Encounters.FirstOrDefault(w => w.Id == id) ?? throw new ArgumentException("未知遭遇 " + id);
     public int Level(int experience) => Math.Clamp(Levels.Count(x => experience >= x), 1, Levels.Length);
     public static int Damage(int attack, double power, int defense) => Math.Max(1, (int)Math.Floor(attack * power * 100 / (100 + defense) + .5));
 
     public CombatStats Stats(CombatProgress p) => EquippedStats(p.Experience, p.Equipment["weapon"], p.Equipment.Values);
-
     public CombatStats EveningStats(EveningFight fight, CombatProgress progress) =>
         EquippedStats(progress.Experience, fight.WeaponId, new[] { fight.WeaponId, progress.Equipment["coat"], progress.Equipment["shoes"] });
-
     private CombatStats EquippedStats(int experience, string weapon, IEnumerable<string> equipment)
     {
         var b = BaseStats(experience);
@@ -208,7 +348,6 @@ public sealed class CombatCatalog
             b.Recovery + items.Sum(i => i.Recovery), b.MoveSpeed * items.Aggregate(1d, (v, i) => v * i.Move),
             b.DodgeSeconds + items.Sum(i => i.DodgeAdjustment), Item(weapon));
     }
-
     public CombatStats BaseStats(int experience)
     {
         var g = Growth!; var rank = Level(experience) - 1;
@@ -216,7 +355,6 @@ public sealed class CombatCatalog
             g.Defense + rank * g.LevelDefense, g.Stamina + rank * g.LevelStamina,
             g.Recovery, g.MoveSpeed, g.DodgeSeconds, new CombatItem());
     }
-
     public CombatMove EquippedMove(string id, CombatStats stats)
     {
         var m = Move(id); var w = stats.Weapon;

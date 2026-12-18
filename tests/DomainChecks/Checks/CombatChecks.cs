@@ -19,8 +19,8 @@ public static class CombatChecks
         {
             var c = Catalog();
             Check.Equal(9, c.Items.Count);
-            Check.Equal(6, c.Waves.Count);
-            Check.Equal(4, c.Enemies.Count);
+            Check.Equal(8, c.Waves.Count);
+            Check.Equal(6, c.Enemies.Count);
             Check.Equal(11, CombatCatalog.Damage(14, .8, 6));
             Check.Equal(12, CombatCatalog.Damage(14, .9, 6));
             Check.Equal(15, CombatCatalog.Damage(14, 1.1, 6));
@@ -38,14 +38,14 @@ public static class CombatChecks
                 p = p.Reward(wave.Id, c);
                 Check.Equal(p, p.Reward(wave.Id, c));
             }
-            Check.Equal(480, p.Experience);
-            Check.Equal(5, c.Level(p.Experience));
+            Check.Equal(1170, p.Experience);
+            Check.Equal(10, c.Level(p.Experience));
             Check.Equal(9, p.Owned.Count);
             Check.True(p.CompletedRun);
             Check.Equal<string?>(null, p.Validate(c));
             var changed = p.Equip("stick", c).Equip("padded", c);
-            Check.Equal(26, c.Stats(changed).Attack);
-            Check.Equal(32, c.Stats(changed).Defense);
+            Check.Equal(28, c.Stats(changed).Attack);
+            Check.Equal(35, c.Stats(changed).Defense);
             Check.True(c.Stats(changed).MoveSpeed < c.Stats(p).MoveSpeed);
             Check.Equal("wraps", p.Equipment["weapon"]);
             Check.True((p with { Experience = 999 }).Validate(c) != null);
@@ -71,7 +71,7 @@ public static class CombatChecks
             Check.Equal(LoadStatus.NotFound, repo.Load().Status);
             Check.True(repo.Save(p).Success);
             Check.True(repo.Save(p.Reward("a1", c)).Success);
-            Check.Equal(30, repo.Load().Progress!.Experience);
+            Check.Equal(50, repo.Load().Progress!.Experience);
             File.WriteAllText(Path.Combine(dir, "save.json"), "{bad");
             Check.Equal(LoadStatus.Corrupt, repo.Load().Status);
             Check.True(!repo.Save(p).Success);
@@ -90,9 +90,9 @@ public static class CombatChecks
             var repo = new CombatRepository(path, c);
             Check.Equal(LoadStatus.IoError, repo.Load().Status);
             Check.True(!repo.Save(p).Success);
-            Check.Equal(30, p.Experience);
+            Check.Equal(50, p.Experience);
             File.Delete(path); Check.True(repo.Save(p).Success);
-            Check.Equal(30, repo.Load().Progress!.Experience);
+            Check.Equal(50, repo.Load().Progress!.Experience);
         }));
         tests.Add(("Combat", "AttackWindowAndOneHit", () =>
         {
@@ -196,7 +196,7 @@ public static class CombatChecks
                 Check.Equal(CombatResult.Won, m.Result);
                 p = p.Reward(wave.Id, c);
             }
-            Check.Equal(5, c.Level(p.Experience)); Check.Equal(9, p.Owned.Count);
+            Check.Equal(10, c.Level(p.Experience)); Check.Equal(9, p.Owned.Count);
         }));
         tests.Add(("Combat", "MoveAndAttackTurnsFacing", () =>
         {
@@ -219,7 +219,7 @@ public static class CombatChecks
             var dir = Path.Combine("test-output", "combat-concurrent-" + Guid.NewGuid().ToString("N"));
             var a = new CombatRepository(dir, c); var b = new CombatRepository(dir, c);
             Check.True(a.Save(p).Success); Check.True(a.Save(p.Reward("a1", c)).Success);
-            Check.True(!b.Save(p).Success); Check.Equal(30, a.Load().Progress!.Experience);
+            Check.True(!b.Save(p).Success); Check.Equal(50, a.Load().Progress!.Experience);
             using (var lease = new FileStream(Path.Combine(dir, "write.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
                 Check.True(!b.Save(p.Reward("a1", c)).Success);
             Check.True(a.PreserveForNewGame().Success); Check.True(a.Save(p).Success);
@@ -286,7 +286,7 @@ public static class CombatChecks
             Check.True(a.Save(p).Success); Check.True(a.PreserveForNewGame().Success);
             Check.True(b.Save(p.Reward("a1", c)).Success);
             Check.True(!a.Save(CombatProgress.New(c)).Success);
-            Check.Equal(30, b.Load().Progress!.Experience);
+            Check.Equal(50, b.Load().Progress!.Experience);
         }));
         tests.Add(("Combat", "OriginalCombatSaveStillLoads", () =>
         {
@@ -297,9 +297,9 @@ public static class CombatChecks
             data.AsObject().Remove("RunId");
             File.WriteAllText(Path.Combine(dir, "save.json"), data.ToJsonString());
             var repo = new CombatRepository(dir, c); var loaded = repo.Load();
-            Check.Equal(LoadStatus.Loaded, loaded.Status); Check.Equal(60, loaded.Progress!.Experience);
+            Check.Equal(LoadStatus.Loaded, loaded.Status); Check.Equal(110, loaded.Progress!.Experience);
             Check.True(repo.Save(loaded.Progress.Equip("gloves", c)).Success);
-            Check.Equal(60, repo.Load().Progress!.Experience);
+            Check.Equal(110, repo.Load().Progress!.Experience);
         }));
         tests.Add(("Combat", "PreserveAttemptFailureAndRetry", () =>
         {
@@ -312,7 +312,7 @@ public static class CombatChecks
             Check.Equal(0, Directory.GetFiles(dir, "preserved-attempt-*.json").Length);
             Check.True(repo.PreserveAttempt(candidate).Success);
             var restored = JsonSerializer.Deserialize<CombatProgress>(File.ReadAllText(Directory.GetFiles(dir, "preserved-attempt-*.json").Single()))!;
-            Check.Equal(candidate.RunId, restored.RunId); Check.Equal(30, restored.Experience);
+            Check.Equal(candidate.RunId, restored.RunId); Check.Equal(50, restored.Experience);
             Check.Equal(current.RunId, repo.Load().Progress!.RunId);
         }));
         tests.Add(("Combat", "RestoredRunRejectsPreviousWindow", () =>
@@ -324,7 +324,7 @@ public static class CombatChecks
             Check.True(a.Save(original.Reward("a1", c)).Success);
             using (var lease = new FileStream(Path.Combine(dir, "write.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
                 Check.True(!b.RecoverBackup().Success);
-            Check.Equal(30, b.Load().Progress!.Experience);
+            Check.Equal(50, b.Load().Progress!.Experience);
             Check.True(b.RecoverBackup().Success);
             Check.True(!a.Save(original.Reward("a1", c).Reward("a2", c)).Success);
             Check.Equal(0, b.Load().Progress!.Experience);

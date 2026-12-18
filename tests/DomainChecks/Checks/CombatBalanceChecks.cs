@@ -11,7 +11,7 @@ public static class CombatBalanceChecks
             var c = CombatChecks.Catalog(); var p = CombatChallengeChecks.Complete(c);
             var a = CombatBalance.Sample(c, p, 1, 0, true);
             var b = CombatBalance.Sample(c, p, 1, 0, true);
-            Check.Equal("Won", a.Result); Check.Equal(6, a.CompletedWaves);
+            Check.Equal("Won", a.Result); Check.Equal(c.Waves.Count, a.CompletedWaves);
             Check.Equal(a.TotalSeconds, b.TotalSeconds); Check.Equal(a.Health, b.Health);
             Check.Equal(c.ConfigHash, a.ConfigHash);
             Check.Equal(a.Waves[0].HealthEnd, a.Waves[1].HealthStart);

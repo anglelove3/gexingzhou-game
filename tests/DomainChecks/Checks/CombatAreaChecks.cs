@@ -127,10 +127,10 @@ public static class CombatAreaChecks
         {
             var catalog = CombatChecks.Catalog();
             var normal = LightHit(Bout(catalog));
-            Check.Equal(12, normal.Damage); Check.True(!normal.Critical);
+            Check.Equal(13, normal.Damage); Check.True(!normal.Critical);
             var bout = Bout(catalog, CriticalSeed());
             var critical = LightHit(bout);
-            Check.Equal(18, critical.Damage); Check.True(critical.Critical);
+            Check.Equal(19, critical.Damage); Check.True(critical.Critical);
             Check.Equal(1, bout.Statistics.CriticalHits);
         }));
         tests.Add(("CombatArea", "CenteredEllipseAllowsRearButRejectsDiagonalCorner", () =>
@@ -156,7 +156,7 @@ public static class CombatAreaChecks
                     m.Enemies[i].Y = m.Player.Y;
                 }
                 m.Step(new(AreaPressed: true));
-                Check.Equal(75d, m.Player.Stamina);
+                Check.Equal(82d, m.Player.Stamina);
                 Check.Equal(90, m.AreaCooldownRemaining);
                 var hits = new List<CombatEvent>();
                 var doubleHits = new List<CombatEvent>();
@@ -169,12 +169,12 @@ public static class CombatAreaChecks
                 Check.Equal(targets, hits.Count);
                 Check.Equal(targets == 2 ? 1 : 0, doubleHits.Count);
                 Check.Equal(targets, hits.Select(e => e.TargetId).Distinct().Count());
-                Check.Equal(targets == 2 ? 27 : targets == 1 ? 13 : 0, hits.Sum(e => e.Damage));
+                Check.Equal(targets == 2 ? 28 : targets == 1 ? 14 : 0, hits.Sum(e => e.Damage));
                 Check.True(hits.All(e => !e.Critical && e.Displacement == 0));
                 Check.Equal(1, m.Statistics.AreaCasts);
                 Check.Equal(targets, m.Statistics.AreaHits);
                 Check.Equal(targets == 2 ? 1 : 0, (int?)Numbers(m)["AreaDoubleHits"]);
-                Check.Equal(targets == 2 ? 27 : targets == 1 ? 13 : 0, (int?)Numbers(m)["AreaDamage"]);
+                Check.Equal(targets == 2 ? 28 : targets == 1 ? 14 : 0, (int?)Numbers(m)["AreaDamage"]);
             }
         }));
         tests.Add(("CombatArea", "DoubleHitsTrackIndividualCasts", () =>
@@ -193,7 +193,7 @@ public static class CombatAreaChecks
             }
             Check.Equal(3, match.Statistics.AreaCasts);
             Check.Equal(4, match.Statistics.AreaHits);
-            Check.Equal(53, (int?)Numbers(match)["AreaDamage"]);
+            Check.Equal(56, (int?)Numbers(match)["AreaDamage"]);
             Check.True(match.Statistics.IsValid());
         }));
         tests.Add(("CombatArea", "DoubleHitCueWaitsForTheSecondValidTarget", () =>
@@ -255,7 +255,7 @@ public static class CombatAreaChecks
             var quick = catalog.Enemies.FindIndex(enemy => enemy.Id == "quick");
             catalog.Enemies[quick] = catalog.Enemies[quick] with { Health = 5 };
             var match = Bout(catalog);
-            Check.Equal(12, LightHit(match).Damage);
+            Check.Equal(13, LightHit(match).Damage);
             for (var i = 0; i < 80 && !match.Player.CanAct; i++) match.Step(default);
             Check.True(match.Player.CanAct);
             match.Enemies[0].X = match.Player.X - 36;
@@ -264,11 +264,11 @@ public static class CombatAreaChecks
             match.Step(new(AreaPressed: true));
             for (var i = 0; i < 30; i++) match.Step(default);
             Check.Equal(1, (int?)Numbers(match)["AreaDoubleHits"]);
-            Check.Equal(18, (int?)Numbers(match)["AreaDamage"]);
-            Check.Equal(30, match.Statistics.EffectiveDamage);
+            Check.Equal(19, (int?)Numbers(match)["AreaDamage"]);
+            Check.Equal(32, match.Statistics.EffectiveDamage);
             var roundTrip = JsonSerializer.Deserialize<CombatStatistics>(Numbers(match).ToJsonString())!;
             Check.True(roundTrip.IsValid());
-            Check.Equal(18, (int?)JsonSerializer.SerializeToNode(roundTrip)!["AreaDamage"]);
+            Check.Equal(19, (int?)JsonSerializer.SerializeToNode(roundTrip)!["AreaDamage"]);
         }));
         tests.Add(("CombatArea", "AreaCooldownAndUnavailableInputDoNotSpendAgain", () =>
         {
@@ -283,7 +283,7 @@ public static class CombatAreaChecks
             Check.Equal(2, m.Statistics.AreaCasts);
 
             var tired = Bout(catalog);
-            Check.True(tired.Player.TryAttack(catalog.Move("light1") with { Cost = 80, Startup = 1, Active = 1, Recovery = 1 }));
+            Check.True(tired.Player.TryAttack(catalog.Move("light1") with { Cost = 90, Startup = 1, Active = 1, Recovery = 1 }));
             for (int i = 0; i < 10; i++) tired.Step(default);
             tired.Step(new(AreaPressed: true));
             Check.Equal(0, tired.Statistics.AreaCasts);
@@ -311,7 +311,7 @@ public static class CombatAreaChecks
                 match.Enemies[0].SetGuard(guardBlocks);
                 match.Step(new(AreaPressed: true));
                 Check.Equal(1, match.Statistics.AreaCasts);
-                Check.Equal(80d, match.Player.Stamina);
+                Check.Equal(86d, match.Player.Stamina);
                 Check.Equal(90, match.AreaCooldownRemaining);
                 var confirmations = 0;
                 for (var frame = 0; frame < 44; frame++)
@@ -350,7 +350,7 @@ public static class CombatAreaChecks
                 Check.True(front.TryAttack(catalog.Move("light1") with { Startup = 60 }));
                 match.Step(new(GroundStompPressed: true));
                 Check.Equal(132, match.AreaCooldownRemainingFor(CombatMove.GroundStompId));
-                Check.Equal(76d, match.Player.Stamina);
+                Check.Equal(82d, match.Player.Stamina);
                 Check.Equal(0, match.AreaCooldownRemainingFor(CombatMove.OpeningPalmsId));
                 for (int frame = 0; frame < 12; frame++) match.Step(default);
                 Check.Equal(CombatState.Hurt, front.State);

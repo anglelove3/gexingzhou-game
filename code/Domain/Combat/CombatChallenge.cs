@@ -32,13 +32,14 @@ public sealed record CombatChallengeRecord
     {
         if (SchemaVersion != 1 || ModeId != "street-survival-1" || !Guid.TryParseExact(AttemptId, "N", out _) ||
             string.IsNullOrWhiteSpace(AssemblyVersion) || ConfigJson == null || ConfigJson.Length > 131072 ||
-            Progress == null || Stats == null || Waves == null || Waves.Count > 6 || StartedAt == default || !Enum.IsDefined(Outcome))
+            Progress == null || Stats == null || Waves == null || StartedAt == default || !Enum.IsDefined(Outcome))
             return "挑战记录结构异常。";
         try
         {
-            var c = CombatCatalog.Parse(ConfigJson);
+            var c = CombatCatalog.ParseAny(ConfigJson);
             if (c.ConfigHash != ConfigHash || c.BalanceVersion != BalanceVersion || Progress.Validate(c) != null ||
                 !Progress.CompletedRun || c.Stats(Progress) != Stats) return "挑战快照校验失败。";
+            if (Waves.Count > c.Waves.Count) return "挑战波次记录异常。";
             int health = Stats.Health;
             for (int i = 0; i < Waves.Count; i++)
             {
@@ -52,10 +53,10 @@ public sealed record CombatChallengeRecord
             }
             bool valid = Outcome switch
             {
-                ChallengeOutcome.Running => CompletedWaves == Waves.Count && Waves.Count < 6 && Revision == Waves.Count,
-                ChallengeOutcome.Won => CompletedWaves == 6 && Revision == 6,
+                ChallengeOutcome.Running => CompletedWaves == Waves.Count && Waves.Count < c.Waves.Count && Revision == Waves.Count,
+                ChallengeOutcome.Won => CompletedWaves == c.Waves.Count && Revision == c.Waves.Count,
                 ChallengeOutcome.Lost => Waves.Count > 0 && Waves[^1].Outcome == ChallengeOutcome.Lost && Revision == Waves.Count,
-                ChallengeOutcome.Abandoned => CompletedWaves < 6 &&
+                ChallengeOutcome.Abandoned => CompletedWaves < c.Waves.Count &&
                     (CompletedWaves == Waves.Count && Revision == Waves.Count + 1 ||
                      Waves.Count > 0 && Waves[^1].Outcome == ChallengeOutcome.Abandoned && Revision == Waves.Count),
                 _ => false
@@ -80,9 +81,9 @@ public sealed class CombatChallenge
 
     public static CombatChallenge Start(CombatCatalog catalog, CombatProgress progress)
     {
-        if (progress.Validate(catalog) != null || !progress.CompletedRun) throw new InvalidOperationException("完成普通六波后解锁街头连战。");
+        if (progress.Validate(catalog) != null || !progress.CompletedRun) throw new InvalidOperationException("完成普通练习全部波次后解锁街头连战。");
         var frozen = JsonSerializer.Deserialize<CombatProgress>(JsonSerializer.Serialize(progress))!;
-        var copy = CombatCatalog.Parse(catalog.SourceJson);
+        var copy = CombatCatalog.ParseAny(catalog.SourceJson);
         var record = new CombatChallengeRecord
         {
             AttemptId = Guid.NewGuid().ToString("N"), BalanceVersion = catalog.BalanceVersion,

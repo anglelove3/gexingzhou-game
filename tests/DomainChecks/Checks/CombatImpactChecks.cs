@@ -114,11 +114,11 @@ public static class CombatImpactChecks
         }));
         tests.Add(("CombatImpact", "LegacySnapshotKeepsOldHitstopAndGuardWindow", () =>
         {
-            var data = JsonNode.Parse(File.ReadAllText("content/combat/combat.json"))!;
+            var data = JsonNode.Parse(File.ReadAllText("content/combat/compat/combat-0.1.json"))!;
             foreach (var move in data["moves"]!.AsArray())
                 foreach (var field in new[] { "hitstopFrames", "dodgeCancelRecoveryFrames" }) move!.AsObject().Remove(field);
             foreach (var e in data["enemies"]!.AsArray()) e!.AsObject().Remove("guardFrames");
-            var c = CombatCatalog.Parse(data.ToJsonString()); var p = CombatProgress.New(c);
+            var c = CombatCatalog.ParseLegacy(data.ToJsonString()); var p = CombatProgress.New(c);
             foreach (var w in c.Waves) p = p.Reward(w.Id, c);
             var m = new CombatMatch(c, p, "b1"); m.Enemies[0].X = m.Player.X + 30; m.Enemies[0].Y = m.Player.Y;
             m.Enemies[0].SetGuard(false); var move1 = c.Move("light2"); m.Player.TryAttack(move1);
@@ -145,12 +145,15 @@ public static class CombatImpactChecks
         }));
         tests.Add(("CombatImpact", "ImpactConfigRejectsUnboundedStopAndGuard", () =>
         {
-            foreach (var (section, field, value) in new[] { ("moves", "hitstopFrames", 13), ("moves", "dodgeCancelRecoveryFrames", -1), ("enemies", "guardFrames", 0) })
+            foreach (var (field, value) in new[] { ("hitstopFrames", 13), ("dodgeCancelRecoveryFrames", -1) })
             {
                 var data = JsonNode.Parse(File.ReadAllText("content/combat/combat.json"))!;
-                data[section]![0]![field] = value;
+                data["moves"]![0]![field] = value;
                 Check.Throws<ArgumentException>(() => CombatCatalog.Parse(data.ToJsonString()));
             }
+            var guardData = JsonNode.Parse(File.ReadAllText("content/combat/combat.json"))!;
+            guardData["enemies"]![1]!["behavior"]!["guardFrames"] = 0;
+            Check.Throws<ArgumentException>(() => CombatCatalog.Parse(guardData.ToJsonString()));
         }));
     }
 }

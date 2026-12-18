@@ -1,19 +1,24 @@
 {
-  "version": "combat-0.1",
-  "balanceVersion": "combat-punch-kick-0.1",
+  "version": "combat-0.2",
+  "balanceVersion": "combat-punch-kick-0.2",
   "splitControls": true,
   "impactFeedback": true,
   "growth": {
     "health": 100, "attack": 14, "defense": 8, "stamina": 100,
     "recovery": 24, "moveSpeed": 180, "dodgeSeconds": 0.34,
-    "levelHealth": 12, "levelAttack": 2, "levelDefense": 2, "levelStamina": 5
+    "levelHealth": 10, "levelAttack": 1, "levelDefense": 1, "levelStamina": 4
   },
   "levels": [
     0,
-    60,
-    160,
-    300,
-    480
+    50,
+    120,
+    210,
+    320,
+    450,
+    600,
+    770,
+    960,
+    1170
   ],
   "items": [
     {
@@ -31,7 +36,7 @@
       "comboStaminaRestore": 6,
       "name": "轻拳套",
       "slot": "weapon",
-      "attack": -2,
+      "attack": -3,
       "lightTime": 0.85,
       "lightCost": 0.75,
       "reach": 0.9,
@@ -44,7 +49,7 @@
       "chargedExtraCost": 4,
       "name": "练习短棍",
       "slot": "weapon",
-      "attack": 4,
+      "attack": 5,
       "attackTime": 1.2,
       "attackCost": 1.25,
       "reach": 1.3,
@@ -63,14 +68,14 @@
       "name": "帆布上衣",
       "slot": "coat",
       "defense": 4,
-      "stamina": 12,
+      "stamina": 16,
       "description": "防护较轻，支持更长的连续进攻。"
     },
     {
       "id": "padded",
       "name": "加厚夹克",
       "slot": "coat",
-      "defense": 16,
+      "defense": 18,
       "move": 0.92,
       "description": "提高防护，移动速度降低。"
     },
@@ -84,9 +89,9 @@
       "id": "light",
       "name": "轻便鞋",
       "slot": "shoes",
-      "health": -8,
+      "health": -12,
       "move": 1.1,
-      "description": "提高走位速度，最大生命降低8点。"
+      "description": "提高走位速度，最大生命降低12点。"
     },
     {
       "id": "steady",
@@ -241,18 +246,45 @@
       "defense": 6,
       "speed": 165,
       "warning": 0.45,
-      "interval": 1.35
+      "interval": 1.35,
+      "behavior": {
+        "attacks": [
+          { "kind": "jab" }
+        ],
+        "guards": false,
+        "guardFrames": 48,
+        "recoveryFrames": 22,
+        "roams": false,
+        "laneDetour": false,
+        "counterable": true,
+        "knockdownThreshold": 1,
+        "stunCapFrames": 0,
+        "rage": null
+      }
     },
     {
       "id": "guard",
-      "guardFrames": 72,
       "name": "钟不动",
       "health": 104,
       "attack": 16,
       "defense": 18,
       "speed": 120,
       "warning": 0.7,
-      "interval": 1.9
+      "interval": 1.9,
+      "behavior": {
+        "attacks": [
+          { "kind": "heavy" }
+        ],
+        "guards": true,
+        "guardFrames": 72,
+        "recoveryFrames": 30,
+        "roams": false,
+        "laneDetour": false,
+        "counterable": false,
+        "knockdownThreshold": 1,
+        "stunCapFrames": 0,
+        "rage": null
+      }
     },
     {
       "id": "roamer",
@@ -262,7 +294,21 @@
       "defense": 8,
       "speed": 190,
       "warning": 0.6,
-      "interval": 1.65
+      "interval": 1.65,
+      "behavior": {
+        "attacks": [
+          { "kind": "jab" }
+        ],
+        "guards": false,
+        "guardFrames": 48,
+        "recoveryFrames": 22,
+        "roams": true,
+        "laneDetour": true,
+        "counterable": false,
+        "knockdownThreshold": 1,
+        "stunCapFrames": 0,
+        "rage": null
+      }
     },
     {
       "id": "leader",
@@ -272,7 +318,72 @@
       "defense": 22,
       "speed": 150,
       "warning": 0.7,
-      "interval": 1.8
+      "interval": 1.8,
+      "behavior": {
+        "attacks": [
+          { "kind": "jab" },
+          { "kind": "double", "secondHitOffset": 18 },
+          { "kind": "heavy", "power": 1.5, "warningScale": 0.85 }
+        ],
+        "guards": false,
+        "guardFrames": 48,
+        "recoveryFrames": 22,
+        "roams": false,
+        "laneDetour": false,
+        "counterable": false,
+        "knockdownThreshold": 2,
+        "stunCapFrames": 10,
+        "rage": { "healthRatio": 0.4, "intervalScale": 1.5 }
+      }
+    },
+    {
+      "id": "feinter",
+      "name": "虚手（暂名）",
+      "health": 96,
+      "attack": 15,
+      "defense": 8,
+      "speed": 150,
+      "warning": 0.55,
+      "interval": 1.6,
+      "behavior": {
+        "attacks": [
+          { "kind": "feint" },
+          { "kind": "jab" }
+        ],
+        "guards": false,
+        "guardFrames": 48,
+        "recoveryFrames": 22,
+        "roams": false,
+        "laneDetour": false,
+        "counterable": false,
+        "knockdownThreshold": 1,
+        "stunCapFrames": 0,
+        "rage": null
+      }
+    },
+    {
+      "id": "grabber",
+      "name": "铁抱（暂名）",
+      "health": 150,
+      "attack": 20,
+      "defense": 16,
+      "speed": 110,
+      "warning": 0.85,
+      "interval": 2.0,
+      "behavior": {
+        "attacks": [
+          { "kind": "grab" }
+        ],
+        "guards": false,
+        "guardFrames": 48,
+        "recoveryFrames": 30,
+        "roams": false,
+        "laneDetour": false,
+        "counterable": false,
+        "knockdownThreshold": 1,
+        "stunCapFrames": 0,
+        "rage": null
+      }
     }
   ],
   "waves": [
@@ -285,7 +396,7 @@
       "enemies": [
         "quick"
       ],
-      "experience": 30,
+      "experience": 50,
       "items": []
     },
     {
@@ -295,7 +406,7 @@
       "enemies": [
         "quick"
       ],
-      "experience": 30,
+      "experience": 60,
       "items": [
         "gloves",
         "canvas"
@@ -308,7 +419,7 @@
       "enemies": [
         "guard"
       ],
-      "experience": 50,
+      "experience": 110,
       "items": [
         "stick"
       ]
@@ -325,7 +436,7 @@
         "roamer",
         "quick"
       ],
-      "experience": 50,
+      "experience": 130,
       "items": [
         "light"
       ]
@@ -342,7 +453,7 @@
         "roamer",
         "quick"
       ],
-      "experience": 140,
+      "experience": 220,
       "items": [
         "padded",
         "steady"
@@ -356,7 +467,83 @@
         "leader",
         "quick"
       ],
-      "experience": 180,
+      "experience": 280,
+      "items": []
+    },
+    {
+      "id": "d1",
+      "name": "四 · 虚手（暂名）",
+      "hint": "虚手的虚招没有伤害，但会紧接一记单拳：等第二道预警再格挡或闪避。",
+      "enemies": [
+        "feinter"
+      ],
+      "experience": 150,
+      "items": []
+    },
+    {
+      "id": "d2",
+      "name": "四 · 抱缠（暂名）",
+      "hint": "抱缠不可格挡，看见预警就闪避；旁边虚手会先晃一招再出单拳。",
+      "enemies": [
+        "grabber",
+        "feinter"
+      ],
+      "experience": 170,
+      "items": []
+    }
+  ],
+  "difficulties": [
+    {
+      "id": "story",
+      "name": "故事",
+      "damageTaken": 0.6,
+      "enemyHealth": 0.85,
+      "enemyAttack": 0.85,
+      "warningScale": 1.3,
+      "intervalScale": 1.25,
+      "guardFramesScale": 1.15,
+      "permitGapScale": 1.2,
+      "retreatScale": 1.1
+    },
+    {
+      "id": "standard",
+      "name": "标准",
+      "damageTaken": 1,
+      "enemyHealth": 1,
+      "enemyAttack": 1,
+      "warningScale": 1,
+      "intervalScale": 1,
+      "guardFramesScale": 1,
+      "permitGapScale": 1,
+      "retreatScale": 1
+    },
+    {
+      "id": "challenge",
+      "name": "挑战",
+      "damageTaken": 1.3,
+      "enemyHealth": 1.15,
+      "enemyAttack": 1.15,
+      "warningScale": 0.85,
+      "intervalScale": 0.85,
+      "guardFramesScale": 0.9,
+      "permitGapScale": 0.8,
+      "retreatScale": 0.9
+    }
+  ],
+  "encounters": [
+    {
+      "id": "field_conflict",
+      "name": "围挡前",
+      "hint": "",
+      "enemies": [
+        "guard",
+        "grabber"
+      ],
+      "enemyNames": {
+        "guard": "围挡前的工头",
+        "grabber": "拦路的工友"
+      },
+      "experience": 0,
       "items": []
     }
   ]
