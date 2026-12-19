@@ -4,6 +4,7 @@ public sealed class CombatMatch
 {
     public CombatCatalog Catalog { get; }
     public CombatWave Wave { get; }
+    public CombatDifficulty Difficulty { get; }
     public CombatFighter Player { get; }
     public List<CombatFighter> Enemies { get; } = new();
     public List<CombatEvent> Events { get; } = new();
@@ -19,6 +20,9 @@ public sealed class CombatMatch
     private const int LanePauseFrames = 12;
     private const int LaneRepeatFrames = 60;
     private const double LaneDetourDepth = 44;
+    private double RetreatFactor => EnemyRetreatFactor * Difficulty.RetreatScale;
+    private int PermitGapFrames => Math.Max(1, (int)Math.Round(15 * Difficulty.PermitGapScale));
+    private int GuardFramesFor(CombatFighter e) => Math.Max(1, (int)Math.Round((e.Enemy!.Behavior?.GuardFrames ?? 48) * Difficulty.GuardFramesScale));
     public bool FootworkEnabled => Catalog.SplitControls || Wave.Footwork;
     public bool SweepCanBuffer => FootworkEnabled && Player.Attack is { Id: "light2" } move && Player.ConfirmedAttack &&
         Player.AttackFrame < move.Total - 1 && Player.Stamina >= Catalog.Move("sweep").Cost;
@@ -55,15 +59,15 @@ public sealed class CombatMatch
         // The next input starts the punch at frame zero. Check where it can land after startup.
         int framesToContact = light.Startup + 1;
         if (framesToContact > stillFrames + retreatFrames) return false;
-        var retreat = Math.Max(0, framesToContact - stillFrames) * opponent.Stats.MoveSpeed * EnemyRetreatFactor / 60;
+        var retreat = Math.Max(0, framesToContact - stillFrames) * opponent.Stats.MoveSpeed * RetreatFactor / 60;
         var contactX = Math.Clamp(opponent.X - opponent.Facing * retreat, opponent.MovementBounds.Left, opponent.MovementBounds.Right);
         var forward = (contactX - Player.X) * Player.Facing;
         return forward >= 0 && forward <= light.Reach;
     }
 
     public CombatMatch(CombatCatalog catalog, CombatProgress progress, string waveId, int? initialHealth = null, int? randomSeed = null,
-        CombatBounds? movementBounds = null)
-        : this(catalog, ResolveWave(catalog, progress, waveId), catalog.Stats(progress), initialHealth, randomSeed, movementBounds)
+        CombatBounds? movementBounds = null, string? difficultyId = null)
+        : this(catalog, ResolveWave(catalog, progress, waveId), catalog.Stats(progress), initialHealth, randomSeed, movementBounds, difficultyId: difficultyId)
     { }
 
     private static CombatWave ResolveWave(CombatCatalog catalog, CombatProgress progress, string waveId)
@@ -73,22 +77,25 @@ public sealed class CombatMatch
         return catalog.Wave(waveId);
     }
 
-    public static CombatMatch CreateStory(CombatCatalog catalog, CombatProgress progress, string waveId, CombatBounds? movementBounds = null)
+    public static CombatMatch CreateStory(CombatCatalog catalog, CombatProgress progress, string waveId, CombatBounds? movementBounds = null,
+        string difficultyId = "standard")
     {
         if (progress.Validate(catalog) is { } error) throw new ArgumentException(error);
-        return new(catalog, catalog.Wave(waveId), catalog.Stats(progress), null, null, movementBounds);
+        return new(catalog, catalog.Wave(waveId), catalog.Stats(progress), null, null, movementBounds, difficultyId: difficultyId);
     }
 
-    public static CombatMatch CreateEvening(CombatCatalog catalog, EveningFight fight, CombatProgress progress, CombatBounds? movementBounds = null)
+    public static CombatMatch CreateEvening(CombatCatalog catalog, EveningFight fight, CombatProgress progress, CombatBounds? movementBounds = null,
+        string difficultyId = "standard")
     {
         var stats = catalog.EveningStats(fight, progress);
-        return new(catalog, catalog.Wave(fight.WaveId), stats, null, null, movementBounds, fight.OpeningStamina(stats));
+        return new(catalog, catalog.Wave(fight.WaveId), stats, null, null, movementBounds, fight.OpeningStamina(stats), difficultyId);
     }
 
-    public static CombatMatch CreateStreetPair(CombatCatalog catalog, CombatBounds bounds, CombatProgress progress, int? randomSeed = null)
+    public static CombatMatch CreateStreetPair(CombatCatalog catalog, CombatBounds bounds, CombatProgress progress, int? randomSeed = null,
+        string difficultyId = "standard")
     {
         var wave = catalog.Wave("b2") with { AdditionalAreaSkills = true };
-        var match = new CombatMatch(catalog, wave, catalog.Stats(progress), null, randomSeed, bounds);
+        var match = new CombatMatch(catalog, wave, catalog.Stats(progress), null, randomSeed, bounds, difficultyId: difficultyId);
         var mid = (bounds.Top + bounds.Bottom) / 2;
         match.Player.X = bounds.Left + 64;
         match.Player.Y = mid;
@@ -102,9 +109,10 @@ public sealed class CombatMatch
     }
 
     private CombatMatch(CombatCatalog catalog, CombatWave wave, CombatStats stats, int? initialHealth, int? randomSeed,
-        CombatBounds? movementBounds, double? initialStamina = null)
+        CombatBounds? movementBounds, double? initialStamina = null, string? difficultyId = "standard")
     {
         Catalog = catalog; Wave = wave;
+        Difficulty = catalog.ResolveDifficulty(difficultyId);
         if (Wave.AreaSkill)
         {
             Statistics.AreaDoubleHits = 0;
@@ -120,10 +128,15 @@ public sealed class CombatMatch
             var random = randomSeed.HasValue ? new Random(randomSeed.Value) : new Random();
             rollCriticalPower = () => random.NextDouble() < Wave.CriticalChance ? Wave.CriticalMultiplier : 1;
         }
-        Player = new("player", "葛行舟", stats, 360, 480, initialHealth: initialHealth, initialStamina: initialStamina);
+        Player = new("player", "葛行舟", stats, 360, 480, initialHealth: initialHealth, initialStamina: initialStamina, damageTakenScale: Difficulty.DamageTaken);
         for (int i = 0; i < Wave.Enemies.Length; i++)
         {
-            var type = catalog.Enemies.First(e => e.Id == Wave.Enemies[i]);
+            var source = catalog.Enemies.First(e => e.Id == Wave.Enemies[i]);
+            var type = source with
+            {
+                Health = Math.Max(1, (int)Math.Round(source.Health * Difficulty.EnemyHealth, MidpointRounding.AwayFromZero)),
+                Attack = Math.Max(1, (int)Math.Round(source.Attack * Difficulty.EnemyAttack, MidpointRounding.AwayFromZero))
+            };
             var display = Wave.EnemyNames != null && Wave.EnemyNames.TryGetValue(type.Id, out var alias) ? alias : null;
             var e = CombatFighter.FromEnemy("enemy" + i, type, 790 + i * 105, 480 + (i % 2 == 0 ? -24 : 36), display);
             e.Facing = -1; e.RoamSide = i % 2 == 0 ? 1 : -1;
@@ -327,7 +340,7 @@ public sealed class CombatMatch
     {
         var owner = Enemies.FirstOrDefault(e => e.Id == permitOwner);
         if (owner != null && (owner.State != CombatState.Attack || owner.AttackFrame >= owner.Attack!.Startup + owner.LastActiveOffset))
-        { permitOwner = null; nextPermit = TickCount + 15; }
+        { permitOwner = null; nextPermit = TickCount + PermitGapFrames; }
         CombatFighter? yieldingRoamer = null;
         foreach (var e in Enemies)
         {
@@ -342,12 +355,12 @@ public sealed class CombatMatch
             }
             if (e.State == CombatState.Recovery)
             {
-                e.Move(-e.Facing, e.Enemy!.Behavior?.Roams == true ? e.RoamSide * .4 : 0, EnemyRetreatFactor, false);
+                e.Move(-e.Facing, e.Enemy!.Behavior?.Roams == true ? e.RoamSide * .4 : 0, RetreatFactor, false);
                 continue;
             }
             if (e.State == CombatState.Guard)
             {
-                if (e.StateFrame >= (e.Enemy!.Behavior?.GuardFrames ?? 48)) e.SetGuard(false);
+                if (e.StateFrame >= GuardFramesFor(e)) e.SetGuard(false);
                 else continue;
             }
             if (e.State == CombatState.Attack)
@@ -366,8 +379,8 @@ public sealed class CombatMatch
             {
                 var side = Enemies.IndexOf(e) % 2 == 0 ? -1 : 1;
                 var bounds = e.MovementBounds;
-                var goalX = Math.Clamp(Player.X + (e.X >= Player.X ? 64 : -64), bounds.Left, bounds.Right);
-                var goalY = Math.Clamp(Player.Y + side * 44, bounds.Top, bounds.Bottom);
+                var goalX = Math.Clamp(Player.X + (e.X >= Player.X ? 64 : -64) * Difficulty.RetreatScale, bounds.Left, bounds.Right);
+                var goalY = Math.Clamp(Player.Y + side * 44 * Difficulty.RetreatScale, bounds.Top, bounds.Bottom);
                 var gapX = goalX - e.X; var gapY = goalY - e.Y;
                 var gap = Math.Sqrt(gapX * gapX + gapY * gapY);
                 if (gap > 4) e.Move(gapX / gap, gapY / gap, .6);
@@ -378,7 +391,7 @@ public sealed class CombatMatch
             if (Math.Abs(dx) > 48 || Math.Abs(dy) > 16)
             {
                 var aimY = dy;
-                if (e.Enemy!.Behavior?.Roams == true && Math.Abs(dx) > 130) aimY += e.RoamSide * 48;
+                if (e.Enemy!.Behavior?.Roams == true && Math.Abs(dx) > 130) aimY += e.RoamSide * 48 * Difficulty.RetreatScale;
                 var length = Math.Sqrt(dx * dx + aimY * aimY);
                 if (length > 0) e.Move(dx / length, aimY / length);
             }
@@ -416,10 +429,11 @@ public sealed class CombatMatch
         var laneY = Player.Y + (roamer.Y - Player.Y) * offset / length;
         if (Math.Abs(front.Y - laneY) > 14) return false;
 
-        var preferredY = roamer.Y + roamer.RoamSide * LaneDetourDepth;
+        var depth = LaneDetourDepth * Difficulty.RetreatScale;
+        var preferredY = roamer.Y + roamer.RoamSide * depth;
         var bounds = roamer.MovementBounds;
         laneTargetY = preferredY >= bounds.Top && preferredY <= bounds.Bottom
-            ? preferredY : Math.Clamp(roamer.Y - roamer.RoamSide * LaneDetourDepth, bounds.Top, bounds.Bottom);
+            ? preferredY : Math.Clamp(roamer.Y - roamer.RoamSide * depth, bounds.Top, bounds.Bottom);
         laneMoveAt = TickCount + LanePauseFrames;
         laneReadyAt = TickCount + LaneRepeatFrames;
         roamer.Move(0, 0, turn: false);
@@ -436,7 +450,7 @@ public sealed class CombatMatch
             Id = kind switch { "heavy" => "enemy_heavy", "double" => "enemy_double", "grab" => "enemy_grab", "feint" => "enemy_feint", _ => "enemy_jab" },
             Name = kind switch { "heavy" => "重击预警", "double" => "二连预警", "grab" => "抱缠预警", "feint" => "虚招预警", _ => "出拳预警" },
             Power = kind == "feint" ? 0d : entry.Power ?? (heavy ? 1.3 : doubleHit ? .8 : kind == "grab" ? 1.4 : 1),
-            Startup = (int)Math.Round(type.Warning * (entry.WarningScale ?? 1) * 60),
+            Startup = Math.Max(12, (int)Math.Round(type.Warning * (entry.WarningScale ?? 1) * Difficulty.WarningScale * 60)),
             Active = kind == "feint" ? 1 : heavy || kind == "grab" ? 6 : 4,
             Recovery = kind == "feint" ? 8 : heavy || kind == "grab" ? 30 : 20,
             Cost = 0, Reach = 58, Depth = 22,
@@ -455,10 +469,10 @@ public sealed class CombatMatch
         var second = entry.Kind == "double" ? entry.SecondHitOffset ?? 18 : 0;
         if (!e.TryAttack(move, second)) return false;
         e.AttackCount++; e.WaitingFrames = 0;
-        if (entry.Kind == "feint") { e.Cooldown = 0; permitOwner = null; nextPermit = TickCount + 15; }
+        if (entry.Kind == "feint") { e.Cooldown = 0; permitOwner = null; nextPermit = TickCount + PermitGapFrames; }
         else
         {
-            var interval = type.Interval;
+            var interval = type.Interval * Difficulty.IntervalScale;
             if (behavior.Rage != null && e.Health <= type.Health * behavior.Rage.HealthRatio) interval *= behavior.Rage.IntervalScale;
             e.Cooldown = (int)Math.Round(interval * 60);
             permitOwner = e.Id;

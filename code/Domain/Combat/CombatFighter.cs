@@ -15,6 +15,7 @@ public sealed class CombatFighter
     public string Name { get; }
     public CombatStats Stats { get; }
     public CombatEnemy? Enemy { get; }
+    public double DamageTakenScale { get; }
     public double X { get; set; }
     public double Y { get; set; }
     public int Facing { get; set; } = 1;
@@ -64,9 +65,12 @@ public sealed class CombatFighter
     private readonly HashSet<string> struck = new(StringComparer.Ordinal);
 
     public CombatFighter(string id, string name, CombatStats stats, double x, double y, CombatEnemy? enemy = null,
-        int? initialHealth = null, double? initialStamina = null)
+        int? initialHealth = null, double? initialStamina = null, double damageTakenScale = 1)
     {
         Id = id; Name = name; Stats = stats; X = x; Y = y; Enemy = enemy;
+        if (!double.IsFinite(damageTakenScale) || damageTakenScale <= 0)
+            throw new ArgumentOutOfRangeException(nameof(damageTakenScale));
+        DamageTakenScale = damageTakenScale;
         Health = initialHealth ?? stats.Health; Stamina = initialStamina ?? stats.Stamina;
         if (Health <= 0 || Health > stats.Health) throw new ArgumentOutOfRangeException(nameof(initialHealth));
         if (!double.IsFinite(Stamina) || Stamina < 0 || Stamina > stats.Stamina)
@@ -163,6 +167,7 @@ public sealed class CombatFighter
         var criticalPower = blocking ? 1 : rollCriticalPower?.Invoke() ?? 1;
         int damage = CombatCatalog.Damage(source.Stats.Attack,
             move.Power * (breakBonus ? source.Stats.Weapon.GuardBreakPower : 1) * criticalPower, Stats.Defense);
+        if (Enemy == null) damage = Math.Max(1, (int)Math.Floor(damage * DamageTakenScale + .5));
         if (blocking && Enemy != null)
         {
             damage = (int)Math.Floor(damage * .2); Health = Math.Max(0, Health - damage);

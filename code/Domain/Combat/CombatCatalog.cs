@@ -331,7 +331,20 @@ public sealed class CombatCatalog
     public CombatMove Move(string id) => Moves.FirstOrDefault(i => i.Id == id) ?? throw new ArgumentException("未知招式 " + id);
     public CombatWave Wave(string id) => Waves.FirstOrDefault(i => i.Id == id) ?? throw new ArgumentException("未知波次 " + id);
     public CombatDifficulty Difficulty(string id) => Difficulties.FirstOrDefault(d => d.Id == id) ?? throw new ArgumentException("未知难度 " + id);
-    public CombatDifficulty ResolveDifficulty(string? id) => string.IsNullOrWhiteSpace(id) ? Difficulty("standard") : Difficulty(id);
+
+    public static CombatDifficulty Standard { get; } = new()
+    {
+        Id = "standard", Name = "标准", DamageTaken = 1, EnemyHealth = 1, EnemyAttack = 1,
+        WarningScale = 1, IntervalScale = 1, GuardFramesScale = 1, PermitGapScale = 1, RetreatScale = 1
+    };
+
+    public CombatDifficulty ResolveDifficulty(string? id)
+    {
+        var resolved = string.IsNullOrWhiteSpace(id) ? "standard" : id!;
+        if (Difficulties.Count == 0)
+            return resolved == "standard" ? Standard : throw new ArgumentException("未知难度 " + resolved);
+        return Difficulty(resolved);
+    }
     public CombatWave Encounter(string id) => Encounters.FirstOrDefault(w => w.Id == id) ?? throw new ArgumentException("未知遭遇 " + id);
     public int Level(int experience) => Math.Clamp(Levels.Count(x => experience >= x), 1, Levels.Length);
     public static int Damage(int attack, double power, int defense) => Math.Max(1, (int)Math.Floor(attack * power * 100 / (100 + defense) + .5));
