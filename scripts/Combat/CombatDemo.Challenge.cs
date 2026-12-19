@@ -21,7 +21,7 @@ public partial class CombatDemo
     public bool StartChallenge()
     {
         if (challenge != null || blockedSave || !Progress.CompletedRun || Screen != "prepare") return false;
-        challenge = CombatChallenge.Start(Catalog, Progress);
+        challenge = CombatChallenge.Start(Catalog, Progress, CurrentDifficulty);
         if (!SaveChallenge())
         {
             ChangeScreen("result");

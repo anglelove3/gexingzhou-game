@@ -27,7 +27,8 @@ public partial class SmokeHarness
         demo.GetNode<Button>("Choices/Panel/Content/Options/Option1").GrabFocus();
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Enter, Keycode = Key.Enter, Pressed = true });
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Enter, Keycode = Key.Enter, Pressed = false }); await Frames(4);
-        Require(demo.ChallengeRecord != null && demo.Screen == "fight", "Challenge keyboard entry failed");
+        Require(demo.ChallengeRecord is { DifficultyId: "standard" } && demo.Match?.Difficulty.Id == "standard" && demo.Screen == "fight",
+            "Challenge keyboard entry failed");
         var keys = new HashSet<Key>();
         void SetKey(Key key, bool down, bool pulse = false)
         {
@@ -110,7 +111,56 @@ public partial class SmokeHarness
         Require(historyScroll.ScrollVertical > 0, "History PageDown did not scroll long records");
         demo.GetNode<Button>("Result/Panel/Scroll/Content/Continue").EmitSignal(Button.SignalName.Pressed); await Frames(2);
         Require(demo.Screen == "prepare", "History return failed");
-        demo.Free(); await Frames(3); session.SetOptions(oldOptions, false);
+        var catalog = demo.Catalog;
+        demo.Free(); await Frames(3);
+        var completed = CombatProgress.New(catalog);
+        foreach (var wave in catalog.Waves) completed = completed.Reward(wave.Id, catalog);
+        completed = completed.Equip("stick", catalog).Equip("padded", catalog).Equip("steady", catalog);
+        var seedRepository = new CombatRepository(directory, catalog);
+        Require(seedRepository.PreserveForNewGame().Success && seedRepository.Save(completed).Success, "Could not seed completed challenge progress");
+        session.SetOptions(session.Options with { CombatDifficulty = "challenge" }, false);
+        var difficultyDemo = scene.Instantiate<CombatDemo>(); AddChild(difficultyDemo); await Frames(4);
+        Require(difficultyDemo.Screen == "prepare" &&
+            difficultyDemo.GetNode<Label>("Prepare/Panel/Scroll/Content/Difficulty").Text == "难度：挑战 · 可在设置中更改",
+            "Preparation did not show challenge difficulty");
+        Require(difficultyDemo.StartChallenge(), "Challenge difficulty fixture could not start");
+        await Frames(3);
+        var attemptId = difficultyDemo.ChallengeRecord!.AttemptId;
+        Require(difficultyDemo.ChallengeRecord.DifficultyId == "challenge" && difficultyDemo.Match!.Difficulty.Id == "challenge" &&
+            difficultyDemo.Match.Player.DamageTakenScale == 1.3d, "Challenge did not lock challenge difficulty");
+        var challengeQuick = difficultyDemo.Match.Enemies.Single();
+        Require(challengeQuick.Enemy!.Id == "quick" && challengeQuick.Enemy.Health == 83 && challengeQuick.Enemy.Attack == 14 &&
+            challengeQuick.Health == 83 && challengeQuick.Stats.Attack == 14, "Challenge wave did not scale quick opponent");
+        session.SetOptions(session.Options with { CombatDifficulty = "story" }, false);
+        await Frames(2);
+        Require(difficultyDemo.Match.Difficulty.Id == "challenge" && difficultyDemo.Match.Enemies.Single().Enemy!.Health == 83,
+            "Changing settings during a challenge changed the running match");
+        challengeQuick.ReceiveHit(difficultyDemo.Match.Player, difficultyDemo.Catalog.Move("light1") with { Power = 100 });
+        await WaitUntil(() => difficultyDemo.Screen == "result", "challenge difficulty first wave result");
+        Require(difficultyDemo.ChallengeRecord!.CompletedWaves == 1 && difficultyDemo.ChallengeRecord.DifficultyId == "challenge",
+            "Challenge record lost locked difficulty after wave");
+        difficultyDemo.GetNode<Button>("Result/Panel/Scroll/Content/Continue").EmitSignal(Button.SignalName.Pressed);
+        await Frames(3);
+        Require(difficultyDemo.Screen == "fight" && difficultyDemo.Match!.Wave.Id == "a2" &&
+            difficultyDemo.Match.Difficulty.Id == "challenge" && difficultyDemo.ChallengeRecord!.DifficultyId == "challenge",
+            "Continuing challenge did not keep challenge difficulty");
+        var nextQuick = difficultyDemo.Match.Enemies.Single();
+        Require(nextQuick.Enemy!.Id == "quick" && nextQuick.Enemy.Health == 83 && nextQuick.Enemy.Attack == 14 &&
+            nextQuick.Health == 83 && nextQuick.Stats.Attack == 14, "Next challenge wave did not use locked difficulty");
+        difficultyDemo.PauseCombat();
+        await Frames(2);
+        difficultyDemo.ReturnToPreparation();
+        await Frames(3);
+        Require(difficultyDemo.Screen == "prepare" && difficultyDemo.ChallengeRecord == null,
+            "Challenge fixture did not return to preparation");
+        Require(difficultyDemo.GetNode<Label>("Prepare/Panel/Scroll/Content/Difficulty").Text == "难度：故事 · 可在设置中更改",
+            "Preparation label did not refresh after changing difficulty during challenge");
+        var savedHistory = new CombatChallengeRepository(System.IO.Path.Combine(directory, "challenges-v1")).LoadHistory();
+        var savedChallenge = savedHistory.Records.Single(r => r.AttemptId == attemptId);
+        Require(savedChallenge.DifficultyId == "challenge" && savedChallenge.Outcome == ChallengeOutcome.Abandoned &&
+            savedChallenge.Validate() == null, "Saved challenge history lost difficulty or valid outcome");
+        difficultyDemo.Free(); await Frames(3);
+        session.SetOptions(oldOptions, false);
         GD.Print("COMBAT_CHALLENGE_PASS LockedEntry KeyboardAllWaves Snapshot HealthCarry StaminaReset SaveRetry ConcurrentRestart History");
     }
 

@@ -1,5 +1,6 @@
 using GeXingzhou.Domain;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace GeXingzhou.DomainChecks;
 
@@ -16,6 +17,13 @@ public static class CombatChallengeChecks
     {
         for (int tick = 0; tick < 7200 && match.Result == CombatResult.Running; tick++) match.Step(CombatAutomation.Decide(match));
         Check.Equal(CombatResult.Won, match.Result);
+    }
+
+    private static void ThrowsWith(Action action, string message)
+    {
+        try { action(); }
+        catch (ArgumentException ex) { Check.Equal(message, ex.Message); return; }
+        throw new InvalidOperationException("Expected ArgumentException: " + message);
     }
 
     public static void Register(List<(string, string, Action)> tests)
@@ -145,6 +153,62 @@ public static class CombatChallengeChecks
             var record = challenge.Record;
             Check.Equal<string?>(null, record.Validate());
             Check.Equal("挑战波次记录异常。", (record with { Waves = record.Waves.Append(record.Waves[^1]).ToList() }).Validate());
+        }));
+
+        tests.Add(("CombatChallenge", "DifficultyRecordAndLockedMatch", () =>
+        {
+            var c = CombatChecks.Catalog();
+            var challenge = CombatChallenge.Start(c, Complete(c), "story");
+            Check.Equal("story", challenge.Record.DifficultyId);
+            Check.Equal<string?>(null, challenge.Record.Validate());
+            var match = challenge.CreateMatch();
+            Check.Equal("story", match.Difficulty.Id);
+            Check.Equal(.6d, match.Player.DamageTakenScale);
+            var quick = match.Enemies.Single();
+            Check.Equal("quick", quick.Enemy!.Id);
+            Check.Equal(61, quick.Enemy.Health);
+            Check.Equal(10, quick.Enemy.Attack);
+            Check.Equal(61, quick.Health);
+            Check.Equal(10, quick.Stats.Attack);
+            Win(match);
+            challenge.FinishWave(match);
+            challenge.Continue();
+            var next = challenge.CreateMatch();
+            Check.Equal("story", next.Difficulty.Id);
+            Check.Equal(.6d, next.Player.DamageTakenScale);
+            var nextQuick = next.Enemies.Single();
+            Check.Equal("quick", nextQuick.Enemy!.Id);
+            Check.Equal(61, nextQuick.Enemy.Health);
+            Check.Equal(10, nextQuick.Enemy.Attack);
+            Check.Equal("standard", CombatChallenge.Start(c, Complete(c)).Record.DifficultyId);
+            ThrowsWith(() => CombatChallenge.Start(c, Complete(c), "x"), "未知难度 x");
+            Check.Equal("挑战快照校验失败。", (challenge.Record with { DifficultyId = "x" }).Validate());
+        }));
+
+        tests.Add(("CombatChallenge", "LegacyAndMissingDifficultyRecord", () =>
+        {
+            var c = CombatChecks.Catalog();
+            var legacy = CombatCatalog.ParseLegacy(File.ReadAllText("content/combat/compat/combat-0.1.json"));
+            var legacyRecord = CombatChallenge.Start(legacy, Complete(legacy)).Record;
+            Check.Equal("standard", legacyRecord.DifficultyId);
+            Check.Equal<string?>(null, legacyRecord.Validate());
+            Check.Equal("挑战快照校验失败。", (legacyRecord with { DifficultyId = "story" }).Validate());
+            Check.Equal("挑战快照校验失败。", (legacyRecord with { DifficultyId = "challenge" }).Validate());
+            ThrowsWith(() => CombatChallenge.Start(legacy, Complete(legacy), "story"), "未知难度 story");
+            ThrowsWith(() => CombatChallenge.Start(legacy, Complete(legacy), "x"), "未知难度 x");
+
+            var modern = CombatChallenge.Start(c, Complete(c), "challenge").Record;
+            var node = JsonNode.Parse(JsonSerializer.Serialize(modern))!;
+            Check.True(node.AsObject().Remove("DifficultyId"), "DifficultyId must be serialized");
+            var restored = JsonSerializer.Deserialize<CombatChallengeRecord>(node.ToJsonString())!;
+            Check.Equal("standard", restored.DifficultyId);
+            Check.Equal<string?>(null, restored.Validate());
+
+            var legacyNode = JsonNode.Parse(JsonSerializer.Serialize(legacyRecord))!;
+            Check.True(legacyNode.AsObject().Remove("DifficultyId"), "Legacy record must serialize DifficultyId");
+            var legacyRestored = JsonSerializer.Deserialize<CombatChallengeRecord>(legacyNode.ToJsonString())!;
+            Check.Equal("standard", legacyRestored.DifficultyId);
+            Check.Equal<string?>(null, legacyRestored.Validate());
         }));
     }
 }

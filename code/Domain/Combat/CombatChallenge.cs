@@ -17,6 +17,7 @@ public sealed record CombatChallengeRecord
     public string AssemblyVersion { get; init; } = "";
     public string ConfigHash { get; init; } = "";
     public string ConfigJson { get; init; } = "";
+    public string DifficultyId { get; init; } = "standard";
     public CombatProgress Progress { get; init; } = new();
     public CombatStats? Stats { get; init; }
     public DateTimeOffset StartedAt { get; init; }
@@ -38,7 +39,9 @@ public sealed record CombatChallengeRecord
         {
             var c = CombatCatalog.ParseAny(ConfigJson);
             if (c.ConfigHash != ConfigHash || c.BalanceVersion != BalanceVersion || Progress.Validate(c) != null ||
-                !Progress.CompletedRun || c.Stats(Progress) != Stats) return "挑战快照校验失败。";
+                !Progress.CompletedRun || c.Stats(Progress) != Stats ||
+                (c.Difficulties.Count == 0 ? DifficultyId != "standard" : c.Difficulties.All(d => d.Id != DifficultyId)))
+                return "挑战快照校验失败。";
             if (Waves.Count > c.Waves.Count) return "挑战波次记录异常。";
             int health = Stats.Health;
             for (int i = 0; i < Waves.Count; i++)
@@ -79,16 +82,17 @@ public sealed class CombatChallenge
     private CombatChallenge(CombatCatalog catalog, CombatChallengeRecord record)
     { this.catalog = catalog; this.record = record; }
 
-    public static CombatChallenge Start(CombatCatalog catalog, CombatProgress progress)
+    public static CombatChallenge Start(CombatCatalog catalog, CombatProgress progress, string difficultyId = "standard")
     {
         if (progress.Validate(catalog) != null || !progress.CompletedRun) throw new InvalidOperationException("完成普通练习全部波次后解锁街头连战。");
         var frozen = JsonSerializer.Deserialize<CombatProgress>(JsonSerializer.Serialize(progress))!;
         var copy = CombatCatalog.ParseAny(catalog.SourceJson);
+        var difficulty = copy.ResolveDifficulty(difficultyId);
         var record = new CombatChallengeRecord
         {
             AttemptId = Guid.NewGuid().ToString("N"), BalanceVersion = catalog.BalanceVersion,
             AssemblyVersion = typeof(CombatChallenge).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown",
-            ConfigHash = catalog.ConfigHash, ConfigJson = catalog.SourceJson, Progress = frozen,
+            ConfigHash = catalog.ConfigHash, ConfigJson = catalog.SourceJson, DifficultyId = difficulty.Id, Progress = frozen,
             Stats = copy.Stats(frozen), StartedAt = DateTimeOffset.UtcNow
         };
         return new(copy, record);
@@ -99,7 +103,7 @@ public sealed class CombatChallenge
         if (record.Outcome != ChallengeOutcome.Running || current != null || awaitingContinue)
             throw new InvalidOperationException("请先完成当前波结算。");
         int health = record.Waves.Count == 0 ? record.Stats!.Health : record.Waves[^1].HealthEnd;
-        current = new(catalog, record.Progress, catalog.Waves[record.CompletedWaves].Id, health, randomSeed);
+        current = new(catalog, record.Progress, catalog.Waves[record.CompletedWaves].Id, health, randomSeed, difficultyId: record.DifficultyId);
         return current;
     }
 
