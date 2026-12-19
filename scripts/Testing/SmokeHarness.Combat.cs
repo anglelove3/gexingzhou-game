@@ -16,6 +16,43 @@ public partial class SmokeHarness
         Require(demo.GetNode<PanelContainer>("Prepare/Panel").GetGlobalRect().Grow(1).Encloses(
             demo.GetNode<Label>("Prepare/Footer/Content/Message").GetGlobalRect()), "Combat fixed footer overflowed preparation panel");
         await Capture("combat-prepare");
+        var settings = demo.GetNode<SettingsController>("Settings");
+        async Task ChangeDifficulty(int index, string id, string name)
+        {
+            settings.Open();
+            await Frames(2);
+            Require(settings.IsOpen, "Combat settings did not open from preparation");
+            var option = settings.GetNode<OptionButton>("Panel/Scroll/Content/Difficulty");
+            Require(option.ItemCount == 3 && option.GetItemId(0) == 0 && option.GetItemId(1) == 1 && option.GetItemId(2) == 2 &&
+                option.GetItemText(0) == "战斗难度：故事" && option.GetItemText(1) == "战斗难度：标准" && option.GetItemText(2) == "战斗难度：挑战",
+                "Difficulty option texts or ids are wrong");
+            option.Select(index);
+            option.EmitSignal(OptionButton.SignalName.ItemSelected, (long)index);
+            await Frames(2);
+            Require(session.Options.CombatDifficulty == id, "Settings did not store " + id);
+            await Capture("combat-difficulty-" + id);
+            settings.Close();
+            await Frames(2);
+            Require(!settings.IsOpen, "Closing combat settings failed");
+            var waves = demo.GetNode<OptionButton>("Prepare/Panel/Scroll/Content/Wave");
+            waves.EmitSignal(OptionButton.SignalName.ItemSelected, 0L);
+            await Frames(2);
+            var label = demo.GetNode<Label>("Prepare/Panel/Scroll/Content/Difficulty");
+            Require(label.Text == $"难度：{name} · 可在设置中更改", "Preparation difficulty label wrong: " + label.Text);
+            Require(label.GetVisibleLineCount() == label.GetLineCount() &&
+                demo.GetNode<PanelContainer>("Prepare/Panel").GetGlobalRect().Grow(1).Encloses(label.GetGlobalRect()),
+                "Preparation difficulty label was clipped");
+        }
+        await ChangeDifficulty(0, "story", "故事");
+        Require(demo.StartWave(), "Story difficulty wave could not start");
+        await Frames(2);
+        Require(demo.Match!.Difficulty.Id == "story" && demo.Match.Enemies.Single().Enemy!.Health == 61,
+            "Preparation difficulty did not reach CombatMatch");
+        demo.ReturnToPreparation();
+        await Frames(2);
+        Require(demo.Progress.Experience == 0, "Difficulty fixture granted progress");
+        await ChangeDifficulty(2, "challenge", "挑战");
+        await ChangeDifficulty(1, "standard", "标准");
         Require(demo.StartWave(), "Cannot start combat from normal entry"); await Frames(3);
         var x = demo.Match!.Player.X;
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = true });

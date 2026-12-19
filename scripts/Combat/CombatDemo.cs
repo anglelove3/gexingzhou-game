@@ -13,6 +13,8 @@ public partial class CombatDemo : Control
     private AudioDirector audio = null!;
     private SettingsController settings = null!;
     private ChoiceController choices = null!;
+    private GameSession gameSession = null!;
+    private string CurrentDifficulty => gameSession.Options.CombatDifficulty;
     private CombatProgress? pendingReward, attemptProgress;
     private bool blockedSave, focused = true;
     private string selectedWave = "a1", saveDirectory = "";
@@ -132,17 +134,17 @@ public partial class CombatDemo : Control
     {
         try
         {
-            var session = GetNode<GameSession>("/root/GameSession"); Theme = session.CreateUiTheme();
-            Catalog = session.CombatCatalog ?? throw new InvalidOperationException("战斗配置不可用。");
+            gameSession = GetNode<GameSession>("/root/GameSession"); Theme = gameSession.CreateUiTheme();
+            Catalog = gameSession.CombatCatalog ?? throw new InvalidOperationException("战斗配置不可用。");
             arena = GetNode<CombatArena>("Arena");
             audio = GetNode<AudioDirector>("Audio"); settings = GetNode<SettingsController>("Settings"); choices = GetNode<ChoiceController>("Choices");
             if (storySparFinished != null)
             {
-                StartStorySpar(session, session.Options.ReducedMotion);
+                StartStorySpar(gameSession, gameSession.Options.ReducedMotion);
                 return;
             }
-            saveDirectory = session.CombatSaveDirectory;
-            repository = session.CombatSaves ?? throw new InvalidOperationException("战斗配置不可用。");
+            saveDirectory = gameSession.CombatSaveDirectory;
+            repository = gameSession.CombatSaves ?? throw new InvalidOperationException("战斗配置不可用。");
             BindUi(); BindChallengeUi();
             var loaded = repository.Load();
             blockedSave = loaded.Status != LoadStatus.Loaded && (loaded.Status != LoadStatus.NotFound || repository.LoadBackup().Status != LoadStatus.NotFound);
@@ -158,9 +160,9 @@ public partial class CombatDemo : Control
         Progress = session.LoadCombatProgress() ?? CombatProgress.New(Catalog);
         ProgressWarning = session.CombatProgressWarning;
         attemptProgress = Progress;
-        Match = streetPair ? CombatMatch.CreateStreetPair(Catalog, streetDuelBounds!.Value, Progress) :
-            eveningFight is { } fight ? CombatMatch.CreateEvening(Catalog, fight, Progress, streetDuelBounds) :
-            CombatMatch.CreateStory(Catalog, Progress, storyWaveId, streetDuelBounds);
+        Match = streetPair ? CombatMatch.CreateStreetPair(Catalog, streetDuelBounds!.Value, Progress, difficultyId: CurrentDifficulty) :
+            eveningFight is { } fight ? CombatMatch.CreateEvening(Catalog, fight, Progress, streetDuelBounds, CurrentDifficulty) :
+            CombatMatch.CreateStory(Catalog, Progress, storyWaveId, streetDuelBounds, CurrentDifficulty);
         if (streetDuelBounds is { } bounds)
         {
             if (!streetPair)
@@ -285,7 +287,7 @@ public partial class CombatDemo : Control
         var saved = repository.Save(Progress with { LastWave = selectedWave });
         if (!saved.Success) { Message(saved.Message); return false; }
         Progress = Progress with { LastWave = selectedWave }; attemptProgress = Progress;
-        Match = new(Catalog, Progress, selectedWave); arena.Match = Match;
+        Match = new(Catalog, Progress, selectedWave, difficultyId: CurrentDifficulty); arena.Match = Match;
         ChangeScreen("fight"); return true;
     }
 

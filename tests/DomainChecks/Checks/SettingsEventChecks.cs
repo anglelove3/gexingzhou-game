@@ -36,6 +36,29 @@ public static class SettingsEventChecks
             var settings=new GameSettings{MasterVolume=.2,MusicVolume=.3,EffectsVolume=.4,EnvironmentVolume=.5};
             var repo=new SettingsRepository(Temp());Check.True(repo.Save(settings).Success);Check.Equal(settings,repo.Load());
         }));
+        tests.Add(("Settings", "CombatDifficultyDefaultsAndNormalize", () =>
+        {
+            Check.Equal("standard", new GameSettings().CombatDifficulty);
+            Check.Equal("standard", JsonSerializer.Deserialize<GameSettings>("{}")!.CombatDifficulty);
+            Check.Equal("standard", JsonSerializer.Deserialize<GameSettings>("{\"SubtitleSize\":28}")!.Normalize().CombatDifficulty);
+            foreach (var (value, expected) in new (string?, string)[]
+            {
+                ("story", "story"), ("standard", "standard"), ("challenge", "challenge"),
+                ("x", "standard"), ("", "standard"), ("Story", "standard"), (null, "standard")
+            })
+                Check.Equal(expected, new GameSettings { CombatDifficulty = value! }.Normalize().CombatDifficulty);
+            Check.Equal("challenge", (new GameSettings { CombatDifficulty = "challenge" } with { SubtitleSize = 30 }).Normalize().CombatDifficulty);
+        }));
+
+        tests.Add(("Settings", "CombatDifficultyRepositoryRoundTrip", () =>
+        {
+            var settings = new GameSettings { CombatDifficulty = "challenge" };
+            var repo = new SettingsRepository(Temp());
+            Check.True(repo.Save(settings).Success);
+            Check.Equal(settings, repo.Load());
+            Check.True(repo.Save(new GameSettings { CombatDifficulty = "bogus" }).Success);
+            Check.Equal("standard", repo.Load().CombatDifficulty);
+        }));
         tests.Add(("Events","DisabledCreatesNothing",()=>{
             var dir=Temp();var r=new LocalEventRecorder(dir);r.TryAppend(Event());Check.True(!Directory.Exists(dir));
         }));

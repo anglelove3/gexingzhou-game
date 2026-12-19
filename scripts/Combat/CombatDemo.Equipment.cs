@@ -19,6 +19,7 @@ public partial class CombatDemo
         var baseline = Catalog.BaseStats(Progress.Experience);
         GetNode<Label>(Prep + "Stats").Text = $"生命 {baseline.Health} → {stats.Health}    攻击 {baseline.Attack} → {stats.Attack}    防御 {baseline.Defense} → {stats.Defense}\n" +
             $"耐力 {baseline.Stamina} → {stats.Stamina}    恢复 {stats.Recovery:0}/秒    移动 {stats.MoveSpeed:0}/秒    闪避 {stats.DodgeSeconds:0.00}秒";
+        GetNode<Label>(Prep + "Difficulty").Text = $"难度：{Catalog.ResolveDifficulty(CurrentDifficulty).Name} · 可在设置中更改";
         var wave = GetNode<OptionButton>(Prep + "Wave");
         for (int i = 0; i < Catalog.Waves.Count; i++) wave.SetItemDisabled(i, !Progress.CanEnter(Catalog.Waves[i].Id, Catalog));
         wave.Select(Catalog.Waves.FindIndex(w => w.Id == selectedWave));

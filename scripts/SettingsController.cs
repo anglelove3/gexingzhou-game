@@ -4,7 +4,7 @@ public partial class SettingsController : Control
 {
     public bool IsOpen {get;private set;}
     private FlowState source;private Control? previousFocus;
-    private SpinBox font=null!;private OptionButton speed=null!;
+    private SpinBox font=null!;private OptionButton speed=null!,difficulty=null!;
     private CheckButton assistance=null!,motion=null!,records=null!;
     private Label message=null!;
     private HSlider[] volumes=Array.Empty<HSlider>();
@@ -13,7 +13,7 @@ public partial class SettingsController : Control
     {
         try
         {
-            font=SceneBindings.Require<SpinBox>(this,Prefix+"FontSize");speed=SceneBindings.Require<OptionButton>(this,Prefix+"TextSpeed");
+            font=SceneBindings.Require<SpinBox>(this,Prefix+"FontSize");speed=SceneBindings.Require<OptionButton>(this,Prefix+"TextSpeed");difficulty=SceneBindings.Require<OptionButton>(this,Prefix+"Difficulty");
             assistance=SceneBindings.Require<CheckButton>(this,Prefix+"Assistance");motion=SceneBindings.Require<CheckButton>(this,Prefix+"ReducedMotion");
             records=SceneBindings.Require<CheckButton>(this,Prefix+"RecordEvents");message=SceneBindings.Require<Label>(this,Prefix+"Message");
             var s=GetNode<GameSession>("/root/GameSession");
@@ -21,6 +21,7 @@ public partial class SettingsController : Control
             for(int i=0;i<4;i++){var index=i;volumes[i].ValueChanged+=v=>{if(IsOpen)s.SetOptions(index switch{0=>s.Options with {MasterVolume=v},1=>s.Options with {MusicVolume=v},2=>s.Options with {EffectsVolume=v},_=>s.Options with {EnvironmentVolume=v}},false);};}
             font.ValueChanged+=v=>{if(IsOpen)s.SetOptions(s.Options with {SubtitleSize=(int)v},false);};
             speed.ItemSelected+=i=>{if(IsOpen)s.SetOptions(s.Options with {TextSpeed=speed.GetItemId((int)i)},false);};
+            difficulty.ItemSelected+=i=>{if(IsOpen)s.SetOptions(s.Options with {CombatDifficulty=(int)i switch{0=>"story",1=>"standard",_=>"challenge"}},false);};
             assistance.Toggled+=v=>{if(IsOpen)s.SetOptions(s.Options with {Assistance=v},false);};
             motion.Toggled+=v=>{if(IsOpen)s.SetOptions(s.Options with {ReducedMotion=v},false);};
             records.Toggled+=v=>{if(IsOpen)s.SetOptions(s.Options with {RecordEventsEnabled=v},false);};
@@ -29,7 +30,7 @@ public partial class SettingsController : Control
                 var path=System.IO.Path.Combine(s.SaveDirectory,"exports","events-"+Guid.NewGuid()+".jsonl");
                 var r=s.Recorder.Export(path);message.Text=r.Success?"已导出到："+path:r.Message;};
             SceneBindings.Require<Button>(this,Prefix+"CloseButton").Pressed+=Close;Visible=false;
-            var focus=new List<Control>{font.GetLineEdit(),speed,assistance,motion,records};
+            var focus=new List<Control>{font.GetLineEdit(),speed,difficulty,assistance,motion,records};
             focus.AddRange(volumes);focus.AddRange(new[]{"ClearButton","ExportButton","CloseButton"}.Select(n=>GetNode<Control>(Prefix+n)));
             SceneBindings.BindFocusLoop(focus);
         }
@@ -41,6 +42,7 @@ public partial class SettingsController : Control
         source=s.Flow;previousFocus=GetViewport().GuiGetFocusOwner();s.Flow=FlowState.Phone;
         font.Value=s.Options.SubtitleSize;
         speed.Select(s.Options.TextSpeed==0?0:s.Options.TextSpeed<=15?1:s.Options.TextSpeed<=30?2:s.Options.TextSpeed<=45?3:4);
+        difficulty.Select(s.Options.CombatDifficulty=="story"?0:s.Options.CombatDifficulty=="challenge"?2:1);
         assistance.SetPressedNoSignal(s.Options.Assistance);motion.SetPressedNoSignal(s.Options.ReducedMotion);records.SetPressedNoSignal(s.Options.RecordEventsEnabled);
         var gains=new[]{s.Options.MasterVolume,s.Options.MusicVolume,s.Options.EffectsVolume,s.Options.EnvironmentVolume};
         for(int i=0;i<4;i++)volumes[i].SetValueNoSignal(gains[i]);

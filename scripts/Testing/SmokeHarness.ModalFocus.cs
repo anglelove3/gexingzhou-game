@@ -62,7 +62,7 @@ public partial class SmokeHarness
         if(!main.Pause.GetNode<ScrollContainer>("Panel/Scroll").GetGlobalRect().Grow(.5f).Encloses(pauseButtons[^1].GetGlobalRect()))failures.Add("Pause focused bottom action stayed clipped behind long help");
         main.Settings.Open();await Frames(2);
         var settings=main.Settings;var prefix="Panel/Scroll/Content/";
-        var settingsControls=new List<Control>{settings.GetNode<SpinBox>(prefix+"FontSize").GetLineEdit(),settings.GetNode<OptionButton>(prefix+"TextSpeed")};
+        var settingsControls=new List<Control>{settings.GetNode<SpinBox>(prefix+"FontSize").GetLineEdit(),settings.GetNode<OptionButton>(prefix+"TextSpeed"),settings.GetNode<OptionButton>(prefix+"Difficulty")};
         settingsControls.AddRange(new[]{"Assistance","ReducedMotion","RecordEvents","MasterVolume","MusicVolume","EffectsVolume","EnvironmentVolume","ClearButton","ExportButton","CloseButton"}.Select(n=>settings.GetNode<Control>(prefix+n)));
         await Boundary(settings,settingsControls,"Settings",true,false);
         settingsControls[^1].GrabFocus();await Frames(3);

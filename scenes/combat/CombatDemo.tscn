@@ -231,6 +231,12 @@ text="属性"
 autowrap_mode=3
 
 
+[node name="Difficulty" type="Label" parent="Prepare/Panel/Scroll/Content"]
+layout_mode=2
+text="难度：标准 · 可在设置中更改"
+autowrap_mode=3
+
+
 [node name="Wave" type="OptionButton" parent="Prepare/Panel/Scroll/Content"]
 layout_mode=2
 custom_minimum_size=Vector2(0,48)

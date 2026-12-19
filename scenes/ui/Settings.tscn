@@ -63,6 +63,15 @@ popup/item_3/text="字幕：每秒45字"
 popup/item_3/id=45
 popup/item_4/text="字幕：每秒60字"
 popup/item_4/id=60
+[node name="Difficulty" type="OptionButton" parent="Panel/Scroll/Content"]
+layout_mode=2
+item_count=3
+popup/item_0/text="战斗难度：故事"
+popup/item_0/id=0
+popup/item_1/text="战斗难度：标准"
+popup/item_1/id=1
+popup/item_2/text="战斗难度：挑战"
+popup/item_2/id=2
 [node name="Assistance" type="CheckButton" parent="Panel/Scroll/Content"]
 layout_mode=2
 text="操作辅助：增加文字提示（不改变选择）"
