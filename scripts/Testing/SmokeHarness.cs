@@ -206,6 +206,7 @@ public partial class SmokeHarness : Node
                 GC.Collect();GC.WaitForPendingFinalizers();await Frames(2);
                 GD.Print("GODOT_CHECKS_PASS "+suite);await DrainAudio();GetTree().Quit();return;
             }
+            if(suite=="PracticeV6"){await PracticeV6Checks();GD.Print("GODOT_CHECKS_PASS PracticeV6");await DrainAudio();GetTree().Quit();return;}
             if(suite!="Movement") {GD.PrintErr("UNKNOWN_SUITE "+suite);GetTree().Quit(2);return;}
             var main=GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate(); AddChild(main);
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
