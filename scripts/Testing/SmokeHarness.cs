@@ -258,6 +258,10 @@ public partial class SmokeHarness : Node
             var patterns=preset.GetValue("preset.0","include_filter","").AsString().Split(',');
             foreach(var file in new[]{"community-v1.png","street-v1.png","soup-v1.png","player-v1.png","npcs-v1.png","props-v1.png","memory-v1.png"})
                 if(!patterns.Any(pattern=>("assets/art/vs01-v1/"+file).Match(pattern.Trim())))throw new Exception("Dynamic artwork excluded from export preset: "+file);
+            foreach(var file in new[]{"content/combat/combat.json","content/combat/compat/combat-0.1.json","content/calendar/calendar.json","content/phone/phone.json"})
+                if(!patterns.Any(pattern=>file.Match(pattern.Trim())))throw new Exception("Runtime content excluded from export preset: "+file);
+            var exportedScenes=preset.GetValue("preset.0","export_files",new string[0]).AsStringArray();
+            if(!exportedScenes.Contains("res://scenes/world/HotelSoundcheck.tscn"))throw new Exception("Dynamic scene excluded from export preset: HotelSoundcheck.tscn");
         }
         var s=GetNode<GameSession>("/root/GameSession");s.NewGame();
         var main=GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate<MainView>();AddChild(main);await Frames(3);
