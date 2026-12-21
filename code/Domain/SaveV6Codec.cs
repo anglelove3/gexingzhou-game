@@ -47,8 +47,6 @@ public sealed class SaveV6Codec : ISaveCodec
         { snapshot = snapshot with { PlayerPosition = navigation.Profiles[snapshot.SceneId].Anchors["safe"] }; moved = true; }
         if (snapshot.ReturnContext is { } context && !NavigationGeometry.CanStand(navigation.Profiles["soup_shop"], context.Position))
         { snapshot = snapshot with { ReturnContext = context with { Position = navigation.Profiles["soup_shop"].Anchors["safe"] } }; moved = true; }
-        var error = ValidateCore(snapshot, false);
-        if (error != null) return Corrupt(error);
         return new(LoadStatus.Loaded, snapshot, moved ? "家具占位已调整，角色回到同场景安全位置。" : "已读取存档。");
     }
 
@@ -72,17 +70,15 @@ public sealed class SaveV6Codec : ISaveCodec
         return null;
     }
 
-    // 读取时允许越界于可行走地面但仍在场景范围内的有限坐标，随后统一夹回同场景 safe 锚点并再做严格校验。
     private bool ValidPosition(string scene, Position2 position, bool allowBlocked) => navigation.Profiles.TryGetValue(scene, out var profile) &&
-        (NavigationGeometry.CanStand(profile, position) ||
-         allowBlocked && profile.Mode == WorldMode.Depth2D && float.IsFinite(position.X) && float.IsFinite(position.Y) &&
-         position.X >= 0 && position.X <= profile.Width && position.Y >= 0 && position.Y <= profile.Height);
+        (NavigationGeometry.CanStand(profile, position) || allowBlocked && profile.Mode == WorldMode.Depth2D && NavigationGeometry.InsideGround(profile, position));
 
     private static LoadResult Corrupt(string message) => new(LoadStatus.Corrupt, null, message);
 
     public static WorldSnapshot CreateNew(GameSettings settings, NavigationCatalog navigation, CombatProgress growth)
     {
-        if (navigation == null || growth == null) throw new ArgumentNullException(nameof(growth));
+        if (navigation == null) throw new ArgumentNullException(nameof(navigation));
+        if (growth == null) throw new ArgumentNullException(nameof(growth));
         return new()
         {
             SchemaVersion = 6,

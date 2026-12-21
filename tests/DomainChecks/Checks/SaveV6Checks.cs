@@ -86,7 +86,7 @@ public static class SaveV6Checks
         {
             var catalog = Catalog();
             var codec = new SaveV6Codec(StreetFixtures.Current(), catalog);
-            var blocked = SparV6(catalog) with { SceneId = "convenience_street", PlayerPosition = new Position2(12, 12) };
+            var blocked = SparV6(catalog) with { SceneId = "convenience_street", PlayerPosition = new Position2(800, 370) };
             var moved = codec.Read(SaveMigrationFixtures.Json(blocked));
             Check.Equal(LoadStatus.Loaded, moved.Status);
             Check.Equal(StreetFixtures.Current().Profiles["convenience_street"].Anchors["safe"], moved.Snapshot!.PlayerPosition);
