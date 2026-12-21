@@ -102,7 +102,7 @@ public static class CombatChecks
             for (int i = 0; i < 5; i++) match.Step(default);
             Check.Equal(72, match.Enemies[0].Health);
             for (int i = 0; i < 7; i++) match.Step(default);
-            Check.Equal(61, match.Enemies[0].Health);
+            Check.Equal(63, match.Enemies[0].Health);
             Check.Equal(88d, match.Player.Stamina);
         }));
         tests.Add(("Combat", "DepthAndFacing", () =>
@@ -121,7 +121,7 @@ public static class CombatChecks
             var e = new CombatFighter("enemy", "对手", stats, 440, 480);
             p.SetGuard(true);
             var hit = p.ReceiveHit(e, c.Move("light1"));
-            Check.True(hit.Blocked); Check.Equal(98, p.Health); Check.True(p.Stamina < 100);
+            Check.True(hit.Blocked); Check.Equal(99, p.Health); Check.True(p.Stamina < 100);
             for (int i = 0; i < 20 && p.State == CombatState.Guard; i++) p.ReceiveHit(e, c.Move("heavy"));
             Check.Equal(CombatState.Hurt, p.State);
             Check.Equal(0d, p.Stamina);
@@ -210,7 +210,7 @@ public static class CombatChecks
             data["growth"] = System.Text.Json.Nodes.JsonNode.Parse("{\"health\":100,\"attack\":18,\"defense\":8,\"stamina\":100,\"recovery\":24,\"moveSpeed\":180,\"dodgeSeconds\":0.34,\"levelHealth\":12,\"levelAttack\":2,\"levelDefense\":2,\"levelStamina\":5}");
             data["levels"]![1] = 50;
             var changed = CombatCatalog.Parse(data.ToJsonString());
-            Check.Equal(18, changed.Stats(CombatProgress.New(changed)).Attack);
+            Check.Equal(16, changed.Stats(CombatProgress.New(changed)).Attack);
             Check.Equal(2, changed.Level(50));
         }));
         tests.Add(("Combat", "StaleSaveCannotRegressGrowth", () =>

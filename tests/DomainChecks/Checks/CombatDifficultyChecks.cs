@@ -48,15 +48,15 @@ internal static class CombatDifficultyChecks
             var initial = Snapshot(c);
             foreach (var (difficulty, prior, wave, enemyId, health, attack) in new (string, int, string, string, int, int)[]
             {
-                ("story", 0, "a1", "quick", 61, 10), ("story", 2, "b1", "guard", 88, 14),
-                ("story", 3, "b2", "roamer", 70, 12), ("story", 5, "c2", "leader", 204, 20),
-                ("story", 6, "d1", "feinter", 82, 13), ("story", 7, "d2", "grabber", 128, 17),
+                ("story", 0, "a1", "quick", 65, 10), ("story", 2, "b1", "guard", 94, 14),
+                ("story", 3, "b2", "roamer", 74, 12), ("story", 5, "c2", "leader", 432, 20),
+                ("story", 6, "d1", "feinter", 86, 13), ("story", 7, "d2", "grabber", 135, 17),
                 ("standard", 0, "a1", "quick", 72, 12), ("standard", 2, "b1", "guard", 104, 16),
-                ("standard", 3, "b2", "roamer", 82, 14), ("standard", 5, "c2", "leader", 240, 24),
+                ("standard", 3, "b2", "roamer", 82, 14), ("standard", 5, "c2", "leader", 480, 24),
                 ("standard", 6, "d1", "feinter", 96, 15), ("standard", 7, "d2", "grabber", 150, 20),
-                ("challenge", 0, "a1", "quick", 83, 14), ("challenge", 2, "b1", "guard", 120, 18),
-                ("challenge", 3, "b2", "roamer", 94, 16), ("challenge", 5, "c2", "leader", 276, 28),
-                ("challenge", 6, "d1", "feinter", 110, 17), ("challenge", 7, "d2", "grabber", 173, 23)
+                ("challenge", 0, "a1", "quick", 101, 14), ("challenge", 2, "b1", "guard", 146, 18),
+                ("challenge", 3, "b2", "roamer", 115, 16), ("challenge", 5, "c2", "leader", 672, 28),
+                ("challenge", 6, "d1", "feinter", 134, 17), ("challenge", 7, "d2", "grabber", 210, 23)
             })
             {
                 var match = new CombatMatch(c, Through(c, prior), wave, difficultyId: difficulty);
@@ -89,7 +89,7 @@ internal static class CombatDifficultyChecks
             Check.Equal(12, CombatCatalog.Damage(14, 1, 16));
             foreach (var (scale, fullDamage, guardChip, guardStamina) in new (double, int, int, double)[]
             {
-                (.6d, 7, 1, 89d), (1d, 12, 2, 82d), (1.3d, 16, 3, 76d)
+                (.6d, 7, 1, 89d), (1d, 12, 2, 82d), (1.55d, 19, 3, 71d)
             })
             {
                 var guarded = new CombatFighter("p", "受", stats, 400, 480, damageTakenScale: scale);
@@ -108,12 +108,12 @@ internal static class CombatDifficultyChecks
                 Check.Equal(100d, open.Stamina);
             }
 
-            var brokenTarget = new CombatFighter("p", "受", stats, 400, 480, initialStamina: 20, damageTakenScale: 1.3d);
+            var brokenTarget = new CombatFighter("p", "受", stats, 400, 480, initialStamina: 20, damageTakenScale: 1.55d);
             brokenTarget.SetGuard(true);
             var brokenHit = brokenTarget.ReceiveHit(Source(), move);
             Check.True(brokenHit.Applied && !brokenHit.Blocked && brokenHit.GuardBroken, "Guard break must apply scaled damage");
-            Check.Equal(16, brokenHit.Damage);
-            Check.Equal(84, brokenTarget.Health);
+            Check.Equal(19, brokenHit.Damage);
+            Check.Equal(81, brokenTarget.Health);
             Check.Equal(0d, brokenTarget.Stamina);
             Check.Equal(CombatState.Hurt, brokenTarget.State);
 
@@ -365,9 +365,9 @@ internal static class CombatDifficultyChecks
             var c = CombatChecks.Catalog();
             foreach (var (difficulty, normalCooldown, targetHealth, enragedCooldown, heavyStartup) in new (string, int, int, int, int)[]
             {
-                ("story", 135, 72, 202, 46),
-                ("standard", 108, 96, 162, 36),
-                ("challenge", 92, 108, 138, 30)
+                ("story", 135, 168, 202, 46),
+                ("standard", 108, 192, 162, 36),
+                ("challenge", 92, 264, 138, 30)
             })
             {
                 var match = new CombatMatch(c, Through(c, 5), "c2", difficultyId: difficulty);
@@ -541,9 +541,9 @@ internal static class CombatDifficultyChecks
             var bounds = new CombatBounds(440, 458, 660, 552);
             foreach (var (difficulty, taken, quickHealth, quickAttack, roamerHealth, roamerAttack) in new (string, double, int, int, int, int)[]
             {
-                ("story", .6d, 61, 10, 70, 12),
+                ("story", .6d, 65, 10, 74, 12),
                 ("standard", 1d, 72, 12, 82, 14),
-                ("challenge", 1.3d, 83, 14, 94, 16)
+                ("challenge", 1.55d, 101, 14, 115, 16)
             })
             {
                 var direct = new CombatMatch(c, maxed, "a1", difficultyId: difficulty);

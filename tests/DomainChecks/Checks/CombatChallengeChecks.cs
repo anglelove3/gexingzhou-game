@@ -166,9 +166,9 @@ public static class CombatChallengeChecks
             Check.Equal(.6d, match.Player.DamageTakenScale);
             var quick = match.Enemies.Single();
             Check.Equal("quick", quick.Enemy!.Id);
-            Check.Equal(61, quick.Enemy.Health);
+            Check.Equal(65, quick.Enemy.Health);
             Check.Equal(10, quick.Enemy.Attack);
-            Check.Equal(61, quick.Health);
+            Check.Equal(65, quick.Health);
             Check.Equal(10, quick.Stats.Attack);
             Win(match);
             challenge.FinishWave(match);
@@ -178,7 +178,7 @@ public static class CombatChallengeChecks
             Check.Equal(.6d, next.Player.DamageTakenScale);
             var nextQuick = next.Enemies.Single();
             Check.Equal("quick", nextQuick.Enemy!.Id);
-            Check.Equal(61, nextQuick.Enemy.Health);
+            Check.Equal(65, nextQuick.Enemy.Health);
             Check.Equal(10, nextQuick.Enemy.Attack);
             Check.Equal("standard", CombatChallenge.Start(c, Complete(c)).Record.DifficultyId);
             ThrowsWith(() => CombatChallenge.Start(c, Complete(c), "x"), "未知难度 x");

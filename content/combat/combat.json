@@ -27,6 +27,7 @@
       "riposteFrames": 90,
       "riposteCooldown": 120,
       "ripostePower": 1.25,
+      "attack": -2,
       "name": "旧护手",
       "slot": "weapon",
       "description": "均衡出手。进入防御前6帧成功格挡，90帧内下一次轻击一伤害×1.25；触发冷却120帧，空挥消耗机会。"
@@ -313,7 +314,7 @@
     {
       "id": "leader",
       "name": "周哥",
-      "health": 240,
+      "health": 480,
       "attack": 24,
       "defense": 22,
       "speed": 150,
@@ -497,7 +498,7 @@
       "id": "story",
       "name": "故事",
       "damageTaken": 0.6,
-      "enemyHealth": 0.85,
+      "enemyHealth": 0.9,
       "enemyAttack": 0.85,
       "warningScale": 1.3,
       "intervalScale": 1.25,
@@ -520,8 +521,8 @@
     {
       "id": "challenge",
       "name": "挑战",
-      "damageTaken": 1.3,
-      "enemyHealth": 1.15,
+      "damageTaken": 1.55,
+      "enemyHealth": 1.4,
       "enemyAttack": 1.15,
       "warningScale": 0.85,
       "intervalScale": 0.85,

@@ -225,7 +225,7 @@ public static class CombatBehaviorChecks
             match.Step(default);
             Check.Equal("enemy_jab", leader.Attack?.Id); Check.Equal(108, leader.Cooldown); Check.Equal(1, leader.AttackCount);
             var weak = new CombatFighter("w", "弱", match.Player.Stats with { Attack = 20 }, 400, 480);
-            while (leader.Health > 96)
+            while (leader.Health > 192)
             {
                 leader.ReceiveHit(weak, c.Move("light1") with { Power = 2 });
                 for (int k = 0; k < 44; k++) leader.Tick();

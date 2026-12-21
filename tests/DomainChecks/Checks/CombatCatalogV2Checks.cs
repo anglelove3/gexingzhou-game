@@ -36,6 +36,7 @@ public static class CombatCatalogV2Checks
             Check.True(Math.Abs(full.MoveSpeed - 157.32) < .001);
             Check.True(Math.Abs(full.DodgeSeconds - .28) < 1e-9);
             Check.Equal(16, c.Stats(CombatProgress.New(c)).Defense);
+            Check.Equal(-2, c.Item("wraps").Attack);
             Check.Equal(-3, c.Item("gloves").Attack);
             Check.Equal(5, c.Item("stick").Attack);
             Check.Equal(16, c.Item("canvas").Stamina);
@@ -65,9 +66,9 @@ public static class CombatCatalogV2Checks
             foreach (var d in new[] { c.ResolveDifficulty(null), c.ResolveDifficulty(""), c.ResolveDifficulty("standard") })
                 Check.True(d.Id == "standard" && d.DamageTaken == 1 && d.EnemyHealth == 1 && d.EnemyAttack == 1 && d.WarningScale == 1 && d.IntervalScale == 1 && d.GuardFramesScale == 1 && d.PermitGapScale == 1 && d.RetreatScale == 1, "标准档八项必须全为 1");
             var story = c.Difficulty("story");
-            Check.True(story.DamageTaken == .6 && story.EnemyHealth == .85 && story.EnemyAttack == .85 && story.WarningScale == 1.3 && story.IntervalScale == 1.25 && story.GuardFramesScale == 1.15 && story.PermitGapScale == 1.2 && story.RetreatScale == 1.1, "故事档初值与规格 §3.2 不一致");
+            Check.True(story.DamageTaken == .6 && story.EnemyHealth == .9 && story.EnemyAttack == .85 && story.WarningScale == 1.3 && story.IntervalScale == 1.25 && story.GuardFramesScale == 1.15 && story.PermitGapScale == 1.2 && story.RetreatScale == 1.1, "故事档初值与规格 §3.2 不一致");
             var challenge = c.Difficulty("challenge");
-            Check.True(challenge.DamageTaken == 1.3 && challenge.EnemyHealth == 1.15 && challenge.EnemyAttack == 1.15 && challenge.WarningScale == .85 && challenge.IntervalScale == .85 && challenge.GuardFramesScale == .9 && challenge.PermitGapScale == .8 && challenge.RetreatScale == .9, "挑战档初值与规格 §3.2 不一致");
+            Check.True(challenge.DamageTaken == 1.55 && challenge.EnemyHealth == 1.4 && challenge.EnemyAttack == 1.15 && challenge.WarningScale == .85 && challenge.IntervalScale == .85 && challenge.GuardFramesScale == .9 && challenge.PermitGapScale == .8 && challenge.RetreatScale == .9, "挑战档初值与规格 §3.2 不一致");
             ThrowsWith(() => c.Difficulty("x"), "未知难度 x");
             ThrowsWith(() => c.ResolveDifficulty("x"), "未知难度 x");
             void Reject(Action<JsonNode> mutate)
@@ -204,14 +205,15 @@ public static class CombatCatalogV2Checks
                 ThrowsWith(() => CombatCatalog.Parse(node.ToJsonString()), "战斗配置结构或版本异常。");
             }
             Reject(n => n["levels"]!.AsArray().RemoveAt(9));
-            Reject(n => n["levels"]![5] = 320);
+            Reject(n => n["levels"]![5] = n["levels"]![4]!.GetValue<int>());
             Reject(n => n["enemies"]!.AsArray().RemoveAt(5));
             Reject(n => { for (int i = 0; i < 3; i++) n["waves"]!.AsArray().RemoveAt(0); });
             Reject(n => n["items"]!.AsArray().RemoveAt(0));
             ThrowsWith(() => CombatCatalog.Parse("{}"), "战斗配置结构或版本异常。");
             var move = JsonNode.Parse(c.SourceJson)!; move["moves"]![0]!["startup"] = 0;
             ThrowsWith(() => CombatCatalog.Parse(move.ToJsonString()), "招式参数异常。");
-            var budget = JsonNode.Parse(c.SourceJson)!; budget["waves"]![0]!["experience"] = 49;
+            var budget = JsonNode.Parse(c.SourceJson)!;
+            budget["waves"]![0]!["experience"] = budget["waves"]![0]!["experience"]!.GetValue<int>() + 1;
             ThrowsWith(() => CombatCatalog.Parse(budget.ToJsonString()), "经验预算异常。");
             ThrowsWith(() => c.Item("x"), "未知装备 x");
             ThrowsWith(() => c.Move("x"), "未知招式 x");
