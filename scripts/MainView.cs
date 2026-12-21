@@ -78,7 +78,7 @@ public partial class MainView : Control
             noticeTop=notice.OffsetTop;noticeHeight=notice.OffsetBottom-notice.OffsetTop;
             if(FindChildren("*","",true,false).Any(n=>n.HasMeta("binding_error")))
                 throw new InvalidOperationException("界面或世界引用不完整，请查看场景错误提示。");
-            var s=GetNode<GameSession>("/root/GameSession");var candidate=s.PendingRestore??s.Snapshot;
+            var s=GetNode<GameSession>("/root/GameSession");var growthNotice=s.TakeGrowthImportNotice();var candidate=s.PendingRestore??s.Snapshot;
             if(s.Saves.ValidateSnapshot(candidate) is {} invalid)throw new InvalidOperationException("无法读取进度："+invalid);
             var worldScene=candidate.SceneId=="memory_soup_table"?"soup_shop":candidate.SceneId;
             var worldPosition=candidate.SceneId=="memory_soup_table"?candidate.ReturnContext!.Position:candidate.PlayerPosition;
@@ -98,7 +98,7 @@ public partial class MainView : Control
             display.Configure(World);
             heardVoice=s.Snapshot.InvitationState.VoiceReceived;heardRing=s.Snapshot.InvitationState.PhoneRinging;Audio.SetScene(s.Snapshot.SceneId);
             if(s.Snapshot.Evening is {} eveningState)RestoreEvening(eveningState);
-            if(s.TakeGrowthImportNotice() is {Length:>0} growthNotice)ShowNonBlockingNotice("成长",growthNotice);
+            if(growthNotice.Length>0)ShowNonBlockingNotice("成长",growthNotice);
             if(s.Snapshot.Stage==SliceStage.SliceComplete&&s.Snapshot.Evening==null)SliceEnd.ShowCompleted();
         }
         catch(InvalidOperationException ex){SceneBindings.ReportFailure(this,ex.Message);}

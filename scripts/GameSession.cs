@@ -22,7 +22,7 @@ public partial class GameSession : Node
     private string growthImportNotice="";
     private GrowthImportResult? pendingGrowthImport;
     public string TakeGrowthImportNotice(){var value=growthImportNotice;growthImportNotice="";return value;}
-    public void EnterMainMenu()=>HasActiveSession=false;
+    public void EnterMainMenu(){HasActiveSession=false;growthImportNotice="";}
     public VersionedResumeOffer ProbeResume(bool manual,bool backup=false)
     {
         if(Navigation==null||FrozenV3Navigation==null||FrozenV2Navigation==null||CombatCatalog==null)
@@ -38,13 +38,14 @@ public partial class GameSession : Node
     public LoadResult TryUpgradeLegacy(bool manual,bool backup=false)=>TryUpgradePrevious(manual,backup);
     public LoadResult TryUpgradePrevious(bool manual,bool backup=false)
     {
+        pendingGrowthImport=null;
+        growthImportNotice="";
         var offer=ProbeResume(manual,backup);
         if(offer.Source is not (VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4 or VersionedResumeSource.V5))
             return offer.Result.Status==LoadStatus.Loaded?
                 new(LoadStatus.Corrupt,null,"该槽已有新版本进度，请使用继续或恢复入口。"):offer.Result;
         if(CombatCatalog==null||LegacyCombatCatalog==null||Navigation==null)
             return new(LoadStatus.Corrupt,null,"战斗配置不可用，原档已保留。");
-        pendingGrowthImport=null;
         var import=CombatGrowthImporter.RunOnce(CombatSaveDirectory,SaveDirectory,LegacyCombatCatalog,CombatCatalog,writeMarker:false);
         var importedGrowth=import.Outcome==GrowthImportOutcome.Imported?import.Growth:null;
         var upgraded=SaveV6Adapter.Upgrade(offer.Result.Snapshot!,FrozenV2Navigation,FrozenV3Navigation,Navigation,CombatCatalog,importedGrowth);
@@ -54,7 +55,11 @@ public partial class GameSession : Node
             return new(LoadStatus.Corrupt,null,invalid);
         var saved=(manual?ManualSaves:Saves).Save(snapshot);
         if(!saved.Success)return new(LoadStatus.IoError,null,saved.Message);
-        CombatGrowthImporter.WriteMarker(SaveDirectory,import);
+        if(import.Outcome==GrowthImportOutcome.Retry)pendingGrowthImport=import;
+        else if(import.Outcome is GrowthImportOutcome.Imported or GrowthImportOutcome.None or GrowthImportOutcome.Invalid)
+        {
+            if(!CombatGrowthImporter.WriteMarker(SaveDirectory,import))pendingGrowthImport=import;
+        }
         SaveMessage=upgraded.Message;
         ApplyGrowthImportNotice(import);
         return new(LoadStatus.Loaded,snapshot,SaveMessage);
@@ -94,12 +99,14 @@ public partial class GameSession : Node
         if(CombatCatalog==null)return new(false,"战斗配置不可用。");
         var preserved=Saves.PreserveForNewGame();
         if(!preserved.Success)return preserved;
+        if(pendingGrowthImport?.Outcome==GrowthImportOutcome.Retry)pendingGrowthImport=null;
         return SaveCombatGrowth(CombatProgress.New(CombatCatalog));
     }
     private void ApplyGrowthImportNotice(GrowthImportResult import)
     {
         if(import.Outcome==GrowthImportOutcome.Imported)growthImportNotice=CombatGrowthImporter.ImportedNotice;
         else if(import.Outcome==GrowthImportOutcome.Invalid)growthImportNotice=CombatGrowthImporter.InvalidNotice;
+        else if(import.Outcome==GrowthImportOutcome.Retry)growthImportNotice=import.Message;
     }
     private CombatProgress NewGrowthForFirstSnapshot()
     {
@@ -108,12 +115,29 @@ public partial class GameSession : Node
         if(LegacyCombatCatalog==null)return CombatProgress.New(catalog);
         var import=CombatGrowthImporter.RunOnce(CombatSaveDirectory,SaveDirectory,LegacyCombatCatalog,catalog,writeMarker:false);
         ApplyGrowthImportNotice(import);
-        pendingGrowthImport=import.Outcome is GrowthImportOutcome.Imported or GrowthImportOutcome.None or GrowthImportOutcome.Invalid?import:null;
+        pendingGrowthImport=import.Outcome==GrowthImportOutcome.Skipped?null:import;
         return import.Outcome==GrowthImportOutcome.Imported&&import.Growth!=null?import.Growth:CombatProgress.New(catalog);
     }
-    private void CommitPendingGrowthImport()
+    private void CommitPendingGrowthImport(SaveRepository repo)
     {
         if(pendingGrowthImport is not {} import)return;
+        if(import.Outcome==GrowthImportOutcome.Retry)
+        {
+            if(LegacyCombatCatalog==null||CombatCatalog==null)return;
+            var retried=CombatGrowthImporter.RunOnce(CombatSaveDirectory,SaveDirectory,LegacyCombatCatalog,CombatCatalog,writeMarker:false);
+            if(retried.Outcome==GrowthImportOutcome.Retry){pendingGrowthImport=retried;return;}
+            if(retried.Outcome==GrowthImportOutcome.Skipped){pendingGrowthImport=null;return;}
+            import=retried;
+            if(import.Outcome==GrowthImportOutcome.Imported)
+            {
+                Snapshot=Snapshot with {Growth=import.Growth!.Copy()};
+                if(!repo.Save(Snapshot).Success){pendingGrowthImport=import;return;}
+            }
+            ApplyGrowthImportNotice(import);
+            pendingGrowthImport=import;
+            if(CombatGrowthImporter.WriteMarker(SaveDirectory,import))pendingGrowthImport=null;
+            return;
+        }
         if(CombatGrowthImporter.WriteMarker(SaveDirectory,import))pendingGrowthImport=null;
     }
     public string? EnsurePracticeSnapshot()
@@ -128,7 +152,9 @@ public partial class GameSession : Node
         }
         if(current.Status!=LoadStatus.NotFound)return current.Message;
         var previous=ProbeResume(false);
-        if(previous.Source!=VersionedResumeSource.Missing)return "主菜单先复制升级旧进度，再进入独立练习。";
+        if(previous.Source is VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4 or VersionedResumeSource.V5)
+            return "主菜单先复制升级旧进度，再进入独立练习。";
+        if(previous.Source!=VersionedResumeSource.Missing)return previous.Result.Message;
         Snapshot=SaveV6Codec.CreateNew(Options,Navigation,NewGrowthForFirstSnapshot());
         activeSeconds.Clear();PendingRestore=null;Flow=FlowState.Field;ResetCalendar();EndHotelPreview();SaveMessage="";HasActiveSession=true;
         return null;
@@ -250,13 +276,14 @@ public partial class GameSession : Node
     }
     public void NewGame()
     {
+        growthImportNotice="";
         Snapshot=SaveV6Codec.CreateNew(Options,Navigation,NewGrowthForFirstSnapshot());
         activeSeconds.Clear();PendingRestore=null;Flow=FlowState.Field;ResetCalendar();EndHotelPreview();SaveMessage="";HasActiveSession=true;
     }
     public RestoreResult Restore(WorldSnapshot snapshot)
     {
         var error=Saves.ValidateSnapshot(snapshot);if(error!=null)return new(false,error);
-        pendingGrowthImport=null;
+        growthImportNotice="";
         Snapshot=ResumePolicy.Normalize(snapshot) with {Settings=Options};activeSeconds.Clear();foreach(var time in Snapshot.SceneActiveMilliseconds)activeSeconds[time.Key]=time.Value/1000.0;
         Flow=Snapshot.SceneId=="memory_soup_table"?FlowState.Memory:FlowState.Field;PendingRestore=null;ResetCalendar();EndHotelPreview();HasActiveSession=true;return new(true);
     }
@@ -342,8 +369,8 @@ public partial class GameSession : Node
         if (!written.Success) TelemetryWarning = written.Message;
         return written;
     }
-    public SaveResult SaveCheckpoint(){if(InHotelPreview)return new(false,HotelSaveBlockedMessage);var r=Saves.Save(Snapshot);SaveMessage=r.Success?"":r.Message;if(r.Success)CommitPendingGrowthImport();return r;}
-    public SaveResult SaveManual(){if(InHotelPreview){SaveMessage=HotelSaveBlockedMessage;return new(false,HotelSaveBlockedMessage);}var r=ManualSaves.Save(Snapshot);SaveMessage=r.Message;if(r.Success)CommitPendingGrowthImport();return r;}
+    public SaveResult SaveCheckpoint(){if(InHotelPreview)return new(false,HotelSaveBlockedMessage);var r=Saves.Save(Snapshot);SaveMessage=r.Success?"":r.Message;if(r.Success)CommitPendingGrowthImport(Saves);return r;}
+    public SaveResult SaveManual(){if(InHotelPreview){SaveMessage=HotelSaveBlockedMessage;return new(false,HotelSaveBlockedMessage);}var r=ManualSaves.Save(Snapshot);SaveMessage=r.Message;if(r.Success)CommitPendingGrowthImport(ManualSaves);return r;}
     public SaveResult RecordBout(StoryBout bout)
     {
         var bouts=Snapshot.Bouts??Array.Empty<StoryBout>();

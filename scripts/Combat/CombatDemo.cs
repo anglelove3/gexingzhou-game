@@ -283,7 +283,7 @@ public partial class CombatDemo : Control
         var candidate = Progress with { LastWave = selectedWave };
         var saved = gameSession.SaveCombatGrowth(candidate);
         if (!saved.Success) { Message(saved.Message); return false; }
-        Progress = candidate; attemptProgress = Progress;
+        Progress = gameSession.CurrentCombatProgress(); attemptProgress = Progress;
         Match = new(Catalog, Progress, selectedWave, difficultyId: CurrentDifficulty); arena.Match = Match;
         ChangeScreen("fight"); return true;
     }
@@ -368,7 +368,7 @@ public partial class CombatDemo : Control
         if (pendingReward == null) return true;
         var candidate = pendingReward;
         var saved = gameSession.SaveCombatGrowth(candidate);
-        if (saved.Success) { Progress = candidate; pendingReward = null; }
+        if (saved.Success) { Progress = gameSession.CurrentCombatProgress(); pendingReward = null; }
         GetNode<Label>(ResultPath + "Message").Text = saved.Message;
         GetNode<Button>(ResultPath + "Continue").Text = saved.Success ? "继续准备" : "重试保存并继续";
         GetNode<Button>(ResultPath + "Retry").Disabled = !saved.Success;

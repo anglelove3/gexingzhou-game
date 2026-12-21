@@ -49,8 +49,7 @@ public static class CombatGrowthImporter
         next = next with
         {
             RunId = legacyProgress.RunId.Length > 0 && Guid.TryParse(legacyProgress.RunId, out _) ? legacyProgress.RunId : next.RunId,
-            Equipment = equipment,
-            LastWave = next.LastWave
+            Equipment = equipment
         };
         return next.Validate(newCatalog) == null ? next : null;
     }
@@ -74,16 +73,16 @@ public static class CombatGrowthImporter
         var main = ReadLegacy(Path.Combine(legacyDirectory, "save.json"), legacyCatalog);
         if (main.Status == LegacyReadStatus.IoError)
             return new(GrowthImportOutcome.Retry, null, false, "", "旧独立练习档暂时读不出来，本次先用初始成长，下次保存重试。");
-        LegacyRead? backup = null;
-        if (main.Status != LegacyReadStatus.Valid)
+        LegacyRead selected;
+        if (main.Status == LegacyReadStatus.Valid)
+            selected = main;
+        else
         {
-            backup = ReadLegacy(Path.Combine(legacyDirectory, "save.bak.json"), legacyCatalog);
+            var backup = ReadLegacy(Path.Combine(legacyDirectory, "save.bak.json"), legacyCatalog);
             if (backup.Status == LegacyReadStatus.IoError)
                 return new(GrowthImportOutcome.Retry, null, false, "", "旧独立练习档暂时读不出来，本次先用初始成长，下次保存重试。");
+            selected = backup.Status == LegacyReadStatus.Valid || main.Status == LegacyReadStatus.Missing ? backup : main;
         }
-        LegacyRead selected = main.Status == LegacyReadStatus.Valid ? main
-            : backup!.Status == LegacyReadStatus.Valid || main.Status == LegacyReadStatus.Missing ? backup
-            : main;
         string result; CombatProgress? growth = null; string sha; int completed = 0, experience = 0; string message;
         if (selected.Status == LegacyReadStatus.Valid)
         {

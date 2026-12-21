@@ -65,6 +65,22 @@ public partial class SmokeHarness
         boot.Free(); await Frames(2);
         GD.Print("PRACTICE_V6_PASS BlockedOld");
 
+        // A2. 存在损坏旧 v5 自动档、没有 v6：独立练习入口阻断并沿用损坏旧档自己的读取错误
+        session.EnterMainMenu();
+        ClearPracticeDirs(session);
+        System.IO.Directory.CreateDirectory(session.V5Directory);
+        var corruptV5Path = System.IO.Path.Combine(session.V5Directory, "save.json");
+        System.IO.File.WriteAllText(corruptV5Path, "{corrupt v5");
+        var corruptV5Bytes = System.IO.File.ReadAllBytes(corruptV5Path);
+        boot = await PracticeBoot();
+        await ClickCombatFromBoot(boot, false);
+        bootMessage = boot.GetNode<Label>("MenuScroll/Menu/Message");
+        Require(bootMessage.Text == "存档无法解析，原档已保留。", "Blocked corrupt old-save message wrong: " + bootMessage.Text);
+        Require(session.Saves.Load().Status == LoadStatus.NotFound && System.IO.File.ReadAllBytes(corruptV5Path).SequenceEqual(corruptV5Bytes), "Blocked corrupt practice wrote v6 or changed v5");
+        Require(!System.IO.File.Exists(System.IO.Path.Combine(session.SaveDirectory, "growth-import.json")), "Blocked corrupt practice wrote marker");
+        boot.Free(); await Frames(2);
+        GD.Print("PRACTICE_V6_PASS BlockedCorrupt");
+
         // B. 全新状态从 BootMenu 进入独立练习：首波前不写槽，首次成长保存写 v6 自动槽
         ClearPracticeDirs(session);
         boot = await PracticeBoot();
@@ -72,6 +88,8 @@ public partial class SmokeHarness
         var demo = (CombatDemo)GetTree().CurrentScene!;
         Require(session.Saves.Load().Status == LoadStatus.NotFound, "Fresh practice wrote save before first wave");
         Require(demo.Screen == "prepare" && demo.Progress.Experience == 0 && demo.Progress.Completed.Count == 0, "Fresh practice progress wrong");
+        var freshMessage = demo.GetNode<Label>("Prepare/Footer/Content/Message");
+        Require(freshMessage.Text == "", "Fresh practice showed unexpected notice: " + freshMessage.Text);
         Require(session.TakeGrowthImportNotice() is null or "", "Unexpected growth notice in fresh practice");
         var markerPath = System.IO.Path.Combine(session.SaveDirectory, "growth-import.json");
         Require(!System.IO.File.Exists(markerPath), "Fresh practice wrote marker before first save");
@@ -126,6 +144,7 @@ public partial class SmokeHarness
         }
         Require(session.TakeGrowthImportNotice() == "", "MainView did not consume growth import notice");
         var mainView = (MainView)GetTree().CurrentScene!;
+        Require(mainView.GetNode<Label>("Notice").Text == "成长：" + CombatGrowthImporter.ImportedNotice, "MainView did not show growth import notice: " + mainView.GetNode<Label>("Notice").Text);
         GetTree().CurrentScene = null; mainView.Free(); boot.Free(); await Frames(2);
         GD.Print("PRACTICE_V6_PASS UpgradeImport");
 
@@ -151,10 +170,60 @@ public partial class SmokeHarness
             Require(marker.RootElement.GetProperty("result").GetString() == "invalid" && marker.RootElement.GetProperty("completed_count").GetInt32() == 0, "Invalid import marker wrong");
         Require(session.TakeGrowthImportNotice() == "", "MainView did not consume invalid import notice");
         mainView = (MainView)GetTree().CurrentScene!;
+        Require(mainView.GetNode<Label>("Notice").Text == "成长：" + CombatGrowthImporter.InvalidNotice, "MainView did not show invalid import notice: " + mainView.GetNode<Label>("Notice").Text);
         GetTree().CurrentScene = null; mainView.Free(); boot.Free(); await Frames(2);
         GD.Print("PRACTICE_V6_PASS InvalidImport");
 
-        // E. 已有 v6 / 手动档时再次进入独立练习：读取现有 v6 自动槽，不重复建新档
+        // D2. 旧 combat-v1 暂时读不出来：不阻断、本次用初始成长并提示，下次存档重试导入并写标记
+        session.EnterMainMenu();
+        ClearPracticeDirs(session);
+        SeedLegacyCombat(session);
+        var retryLegacyPath = System.IO.Path.Combine(session.CombatSaveDirectory, "save.json");
+        var retryLegacyBytes = System.IO.File.ReadAllBytes(retryLegacyPath);
+        const string retryMessage = "旧独立练习档暂时读不出来，本次先用初始成长，下次保存重试。";
+        var retryLock = new System.IO.FileStream(retryLegacyPath, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.None);
+        try
+        {
+            boot = await PracticeBoot();
+            await ClickCombatFromBoot(boot, true);
+            demo = (CombatDemo)GetTree().CurrentScene!;
+            Require(demo.Screen == "prepare" && demo.Progress.Experience == 0 && demo.Progress.Completed.Count == 0, "Retry practice did not start with initial growth");
+            Require(demo.GetNode<Label>("Prepare/Footer/Content/Message").Text == retryMessage, "Retry practice notice wrong: " + demo.GetNode<Label>("Prepare/Footer/Content/Message").Text);
+            Require(session.TakeGrowthImportNotice() == "", "CombatDemo did not consume retry notice");
+            Require(session.Saves.Load().Status == LoadStatus.NotFound, "Retry practice wrote v6 save before first wave");
+            Require(!System.IO.File.Exists(markerPath), "Retry practice wrote marker before first save");
+            Require(demo.StartWave(), "Retry practice could not start wave while legacy file locked");
+            var firstRetrySave = session.Saves.Load();
+            Require(firstRetrySave.Status == LoadStatus.Loaded && firstRetrySave.Snapshot!.Growth!.Experience == 0 && firstRetrySave.Snapshot.Growth.Completed.Count == 0, "Retry first save did not write initial growth");
+            Require(!System.IO.File.Exists(markerPath), "Retry first save wrote marker while legacy file locked");
+            retryLock.Dispose();
+            demo.Match!.Enemies[0].ReceiveHit(demo.Match.Player, demo.Catalog.Move("light1") with { Power = 1000 });
+            await WaitUntil(() => demo.Screen == "result", "Retry import result");
+        }
+        finally
+        {
+            retryLock.Dispose();
+        }
+        var retriedNotice = session.TakeGrowthImportNotice();
+        Require(retriedNotice == CombatGrowthImporter.ImportedNotice, "Retry import notice wrong: " + retriedNotice);
+        Require(demo.Progress.Experience == 850, "Retry import did not refresh demo progress: " + demo.Progress.Experience);
+        var retriedSave = session.Saves.Load();
+        var retriedGrowth = retriedSave.Snapshot!.Growth!;
+        Require(retriedSave.Status == LoadStatus.Loaded && retriedGrowth.Completed.SequenceEqual(new[] { "a1", "a2", "b1", "b2", "c1", "c2" }) &&
+            retriedGrowth.Experience == 850 && catalog.Level(retriedGrowth.Experience) == 8, "Retry import growth wrong");
+        Require(System.IO.File.ReadAllBytes(retryLegacyPath).SequenceEqual(retryLegacyBytes), "Retry import changed old combat file");
+        Require(System.IO.File.Exists(markerPath), "Retry import marker missing");
+        using (var marker = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(markerPath)))
+        {
+            var root = marker.RootElement;
+            Require(root.GetProperty("result").GetString() == "imported" && root.GetProperty("completed_count").GetInt32() == 6 &&
+                root.GetProperty("experience").GetInt32() == 850, "Retry import marker fields wrong");
+        }
+        GetTree().CurrentScene = null; demo.Free(); boot.Free(); await Frames(2);
+        session.EnterMainMenu();
+        GD.Print("PRACTICE_V6_PASS RetryImport");
+
+        // E. 已有 v6 / 手动档时再次进入独立练习：读取现有 v6 自动槽，不重写自动槽或保留副本
         session.EnterMainMenu();
         ClearPracticeDirs(session);
         var existing = CombatProgress.New(catalog);
@@ -162,19 +231,25 @@ public partial class SmokeHarness
         Require(session.EnsurePracticeSnapshot() == null, "Existing snapshot fixture failed");
         Require(session.SaveCombatGrowth(existing).Success, "Existing v6 seed save failed");
         session.EnterMainMenu();
+        var existingSavePath = System.IO.Path.Combine(session.SaveDirectory, "save.json");
+        var existingSaveBytes = System.IO.File.ReadAllBytes(existingSavePath);
+        var preservedBefore = System.IO.Directory.GetFiles(session.SaveDirectory, "preserved-*").Select(System.IO.Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal).ToArray();
         boot = await PracticeBoot();
         await ClickCombatFromBoot(boot, true);
         demo = (CombatDemo)GetTree().CurrentScene!;
         Require(demo.Progress.Experience == existing.Experience && demo.Progress.Completed.SequenceEqual(existing.Completed), "Independent practice did not read existing v6 growth");
+        Require(System.IO.File.ReadAllBytes(existingSavePath).SequenceEqual(existingSaveBytes), "Independent practice rewrote existing v6 auto save");
+        var preservedAfter = System.IO.Directory.GetFiles(session.SaveDirectory, "preserved-*").Select(System.IO.Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        Require(preservedAfter.SequenceEqual(preservedBefore), "Independent practice created or changed preserved copies");
         GetTree().CurrentScene = null; demo.Free(); boot.Free(); await Frames(2);
         GD.Print("PRACTICE_V6_PASS ExistingSave");
 
-        // F. 从已有 v6 的 BootMenu 直接进入独立练习后返回：菜单仍读同一槽
+        // F. 已有 v6 自动槽时 BootMenu 仍提供继续入口
         boot = await PracticeBoot();
         var resume = boot.GetNode<Button>("MenuScroll/Menu/AutoResumeButton");
         Require(resume.Visible && !resume.Disabled, "Existing v6 auto resume unavailable");
         boot.Free(); await Frames(2);
         session.EnterMainMenu();
-        GD.Print("PRACTICE_V6_PASS BlockedOld FreshFirstSave UpgradeImport InvalidImport ExistingSave");
+        GD.Print("PRACTICE_V6_PASS BlockedOld BlockedCorrupt FreshFirstSave UpgradeImport InvalidImport RetryImport ExistingSave");
     }
 }

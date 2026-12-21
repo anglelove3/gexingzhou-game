@@ -8,7 +8,7 @@ public partial class CombatDemo
     {
         if (Screen != "prepare" || challenge != null || blockedSave || !Progress.Owned.Contains(id)) return false;
         var candidate = Progress.Equip(id, Catalog); var saved = gameSession.SaveCombatGrowth(candidate);
-        if (saved.Success) { Progress = candidate; UpdatePreparation(); }
+        if (saved.Success) { Progress = gameSession.CurrentCombatProgress(); UpdatePreparation(); }
         Message(saved.Message); return saved.Success;
     }
 
