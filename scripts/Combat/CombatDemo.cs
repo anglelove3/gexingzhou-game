@@ -14,6 +14,7 @@ public partial class CombatDemo : Control
     private GameSession gameSession = null!;
     private string CurrentDifficulty => gameSession.Options.CombatDifficulty;
     private CombatProgress? pendingReward, attemptProgress;
+    private string pendingGrowthNotice = "";
     private CombatMatch? telemetryRecorded;
     private bool blockedSave, focused = true;
     private string selectedWave = "a1", saveDirectory = "";
@@ -283,7 +284,7 @@ public partial class CombatDemo : Control
         var candidate = Progress with { LastWave = selectedWave };
         var saved = gameSession.SaveCombatGrowth(candidate);
         if (!saved.Success) { Message(saved.Message); return false; }
-        Progress = gameSession.CurrentCombatProgress(); attemptProgress = Progress;
+        RefreshProgressAfterSave(); attemptProgress = Progress;
         Match = new(Catalog, Progress, selectedWave, difficultyId: CurrentDifficulty); arena.Match = Match;
         ChangeScreen("fight"); return true;
     }
@@ -316,6 +317,7 @@ public partial class CombatDemo : Control
     private void ShowPreparation()
     {
         ChangeScreen("prepare"); UpdatePreparation();
+        if (pendingGrowthNotice.Length > 0) { Message(pendingGrowthNotice); pendingGrowthNotice = ""; }
         var controls = new List<Control> { GetNode<OptionButton>(Prep + "Wave") };
         controls.AddRange(Catalog.Items.Where(i => Progress.Owned.Contains(i.Id)).Select(i => GetNode<Control>(Prep + "Equipment/" + i.Id)));
         controls.Add(GetNode<CheckButton>(Prep + "TheoryToggle"));
@@ -368,8 +370,11 @@ public partial class CombatDemo : Control
         if (pendingReward == null) return true;
         var candidate = pendingReward;
         var saved = gameSession.SaveCombatGrowth(candidate);
-        if (saved.Success) { Progress = gameSession.CurrentCombatProgress(); pendingReward = null; }
-        GetNode<Label>(ResultPath + "Message").Text = saved.Message;
+        if (saved.Success) { RefreshProgressAfterSave(); pendingReward = null; }
+        var usePendingNotice = saved.Success && pendingGrowthNotice.Length > 0;
+        var resultMessage = usePendingNotice ? pendingGrowthNotice : saved.Message;
+        if (usePendingNotice) pendingGrowthNotice = "";
+        GetNode<Label>(ResultPath + "Message").Text = resultMessage;
         GetNode<Button>(ResultPath + "Continue").Text = saved.Success ? "继续准备" : "重试保存并继续";
         GetNode<Button>(ResultPath + "Retry").Disabled = !saved.Success;
         return saved.Success;
@@ -419,6 +424,12 @@ public partial class CombatDemo : Control
     }
 
     private void Message(string value) => GetNode<Label>("Prepare/Footer/Content/Message").Text = value;
+    private void RefreshProgressAfterSave()
+    {
+        Progress = gameSession.CurrentCombatProgress();
+        var notice = gameSession.TakeGrowthImportNotice();
+        if (notice.Length > 0) pendingGrowthNotice = notice;
+    }
 
     private bool Down(params Key[] keys) => keys.Any(held.Contains);
     private void ClearCombatInput()

@@ -106,6 +106,7 @@ public partial class MainView : Control
     public override void _Process(double delta)
     {
         var s=GetNode<GameSession>("/root/GameSession");
+        if(s.TakeGrowthImportNotice() is {Length:>0} laterGrowthNotice)ShowNonBlockingNotice("成长",laterGrowthNotice);
         if(!IsNeighborhoodEvening)s.AdvanceClock(delta);
         noticeSeconds=Math.Max(0,noticeSeconds-delta);
         var invitation=s.Snapshot.InvitationState;

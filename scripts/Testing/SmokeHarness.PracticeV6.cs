@@ -204,8 +204,8 @@ public partial class SmokeHarness
         {
             retryLock.Dispose();
         }
-        var retriedNotice = session.TakeGrowthImportNotice();
-        Require(retriedNotice == CombatGrowthImporter.ImportedNotice, "Retry import notice wrong: " + retriedNotice);
+        Require(session.TakeGrowthImportNotice() == "", "CombatDemo did not consume retry import notice");
+        Require(demo.GetNode<Label>("Result/Panel/Scroll/Content/Message").Text == CombatGrowthImporter.ImportedNotice, "Retry import result notice wrong: " + demo.GetNode<Label>("Result/Panel/Scroll/Content/Message").Text);
         Require(demo.Progress.Experience == 850, "Retry import did not refresh demo progress: " + demo.Progress.Experience);
         var retriedSave = session.Saves.Load();
         var retriedGrowth = retriedSave.Snapshot!.Growth!;
@@ -221,6 +221,58 @@ public partial class SmokeHarness
         }
         GetTree().CurrentScene = null; demo.Free(); boot.Free(); await Frames(2);
         session.EnterMainMenu();
+
+        // D3. 延迟重试读到 0 波旧档：不得用旧成长回退当前已保存的 a1/50，保留当前成长后仅写标记并提示
+        session.EnterMainMenu();
+        ClearPracticeDirs(session);
+        var keepLegacyCatalog = session.LegacyCombatCatalog ?? throw new Exception("Legacy combat catalog missing");
+        Require(new CombatRepository(session.CombatSaveDirectory, keepLegacyCatalog).Save(CombatProgress.New(keepLegacyCatalog)).Success, "Empty legacy combat seed failed");
+        var keepLegacyPath = System.IO.Path.Combine(session.CombatSaveDirectory, "save.json");
+        var keepLegacyBytes = System.IO.File.ReadAllBytes(keepLegacyPath);
+        var keepLock = new System.IO.FileStream(keepLegacyPath, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.None);
+        BootMenu? keepBoot = null;
+        CombatDemo? keepDemo = null;
+        try
+        {
+            keepBoot = await PracticeBoot();
+            await ClickCombatFromBoot(keepBoot, true);
+            keepDemo = (CombatDemo)GetTree().CurrentScene!;
+            Require(keepDemo.Screen == "prepare" && keepDemo.Progress.Experience == 0 && keepDemo.Progress.Completed.Count == 0, "Deferred retry practice did not start with initial growth");
+            Require(keepDemo.GetNode<Label>("Prepare/Footer/Content/Message").Text == retryMessage, "Deferred retry practice notice wrong: " + keepDemo.GetNode<Label>("Prepare/Footer/Content/Message").Text);
+            Require(session.TakeGrowthImportNotice() == "", "CombatDemo did not consume retry notice");
+            Require(session.Saves.Load().Status == LoadStatus.NotFound, "Deferred retry practice wrote v6 save before first wave");
+            Require(!System.IO.File.Exists(markerPath), "Deferred retry practice wrote marker before first save");
+            Require(keepDemo.StartWave(), "Deferred retry practice could not start wave while legacy file locked");
+            keepDemo.Match!.Enemies[0].ReceiveHit(keepDemo.Match.Player, keepDemo.Catalog.Move("light1") with { Power = 1000 });
+            await WaitUntil(() => keepDemo.Screen == "result", "Deferred retry result");
+            Require(keepDemo.Progress.Completed.SequenceEqual(new[] { "a1" }) && keepDemo.Progress.Experience == 50, "Deferred retry first wave progress wrong: " + keepDemo.Progress.Experience);
+            var lockedSave = session.Saves.Load();
+            Require(lockedSave.Status == LoadStatus.Loaded && lockedSave.Snapshot!.Growth!.Completed.SequenceEqual(new[] { "a1" }) && lockedSave.Snapshot.Growth.Experience == 50, "Deferred retry first wave did not save a1/50");
+            Require(!System.IO.File.Exists(markerPath), "Deferred retry wrote marker while legacy file locked");
+            keepLock.Dispose();
+            keepDemo.ReturnToPreparation();
+            Require(keepDemo.StartWave(), "Deferred retry could not start next wave");
+            Require(keepDemo.Progress.Completed.SequenceEqual(new[] { "a1" }) && keepDemo.Progress.Experience == 50, "Deferred retry regressed demo progress: " + keepDemo.Progress.Experience);
+            var mergedSave = session.Saves.Load();
+            Require(mergedSave.Status == LoadStatus.Loaded && mergedSave.Snapshot!.Growth!.Completed.SequenceEqual(new[] { "a1" }) && mergedSave.Snapshot.Growth.Experience == 50, "Deferred retry regressed saved growth");
+            Require(System.IO.File.Exists(markerPath), "Deferred retry marker missing");
+            using (var marker = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(markerPath)))
+            {
+                var root = marker.RootElement;
+                Require(root.GetProperty("result").GetString() == "imported" && root.GetProperty("completed_count").GetInt32() == 0 &&
+                    root.GetProperty("experience").GetInt32() == 0, "Deferred retry marker fields wrong");
+            }
+            Require(System.IO.File.ReadAllBytes(keepLegacyPath).SequenceEqual(keepLegacyBytes), "Deferred retry changed old combat file");
+            keepDemo.ReturnToPreparation();
+            Require(keepDemo.GetNode<Label>("Prepare/Footer/Content/Message").Text == CombatGrowthImporter.ImportedNotice, "Deferred retry notice not shown in preparation: " + keepDemo.GetNode<Label>("Prepare/Footer/Content/Message").Text);
+            Require(session.TakeGrowthImportNotice() == "", "CombatDemo did not consume deferred retry notice");
+        }
+        finally
+        {
+            keepLock.Dispose();
+            GetTree().CurrentScene = null; keepDemo?.Free(); keepBoot?.Free(); await Frames(2);
+            session.EnterMainMenu();
+        }
         GD.Print("PRACTICE_V6_PASS RetryImport");
 
         // E. 已有 v6 / 手动档时再次进入独立练习：读取现有 v6 自动槽，不重写自动槽或保留副本

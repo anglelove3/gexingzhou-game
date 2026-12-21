@@ -8,8 +8,10 @@ public partial class CombatDemo
     {
         if (Screen != "prepare" || challenge != null || blockedSave || !Progress.Owned.Contains(id)) return false;
         var candidate = Progress.Equip(id, Catalog); var saved = gameSession.SaveCombatGrowth(candidate);
-        if (saved.Success) { Progress = gameSession.CurrentCombatProgress(); UpdatePreparation(); }
-        Message(saved.Message); return saved.Success;
+        if (saved.Success) { RefreshProgressAfterSave(); UpdatePreparation(); }
+        if (saved.Success && pendingGrowthNotice.Length > 0) { Message(pendingGrowthNotice); pendingGrowthNotice = ""; }
+        else Message(saved.Message);
+        return saved.Success;
     }
 
     private void UpdatePreparation()
