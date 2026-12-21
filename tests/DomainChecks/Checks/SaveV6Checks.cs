@@ -17,6 +17,13 @@ public static class SaveV6Checks
         SchemaVersion = 6, ContentVersion = "vs01-0.6", Stage = SliceStage.CandyHeyDelivered,
         Bouts = bouts, Growth = CombatProgress.New(catalog)
     };
+    private static WorldSnapshot MemoryV6(CombatCatalog catalog, Position2 position, Position2 returnPosition) =>
+        SaveMigrationFixtures.LegacyMemory(null, false) with
+        {
+            SchemaVersion = 6, ContentVersion = "vs01-0.6", PlayerPosition = position,
+            ReturnContext = new("soup_shop", returnPosition, "soup.return", true),
+            Bouts = Array.Empty<StoryBout>(), Growth = CombatProgress.New(catalog)
+        };
 
     public static void Register(List<(string Group, string Name, Action Run)> tests)
     {
@@ -91,8 +98,25 @@ public static class SaveV6Checks
             Check.Equal(LoadStatus.Loaded, moved.Status);
             Check.Equal(StreetFixtures.Current().Profiles["convenience_street"].Anchors["safe"], moved.Snapshot!.PlayerPosition);
             Check.True(moved.Message.Contains("安全位置"), "位置回退应提示安全位置");
-            var memoryBad = SparV6(catalog) with { SceneId = "memory_soup_table", PlayerPosition = new Position2(900, 280), ReturnContext = new("soup_shop", new(400, 430), "soup.return", true) };
-            Check.Equal(LoadStatus.Corrupt, codec.Read(SaveMigrationFixtures.Json(memoryBad)).Status);
+            var memoryOk = MemoryV6(catalog, new Position2(320, 280), new Position2(400, 430));
+            Check.Equal<string?>(null, codec.Validate(memoryOk));
+            var memoryLoaded = codec.Read(SaveMigrationFixtures.Json(memoryOk));
+            Check.Equal(LoadStatus.Loaded, memoryLoaded.Status);
+            Check.Equal(new Position2(320, 280), memoryLoaded.Snapshot!.PlayerPosition);
+            Check.Equal(new Position2(400, 430), memoryLoaded.Snapshot.ReturnContext!.Position);
+            Check.Equal("已读取存档。", memoryLoaded.Message);
+            var memoryBad = MemoryV6(catalog, new Position2(900, 280), new Position2(400, 430));
+            Check.Equal("回忆虚拟坐标异常。", codec.Validate(memoryBad));
+            var broken = codec.Read(SaveMigrationFixtures.Json(memoryBad));
+            Check.Equal(LoadStatus.Corrupt, broken.Status);
+            Check.Equal("回忆虚拟坐标异常。", broken.Message);
+            var returnBlocked = MemoryV6(catalog, new Position2(320, 280), new Position2(470, 430));
+            Check.True(codec.Validate(returnBlocked) != null, "回忆返回位置不在可行走地面应被严格校验拒绝");
+            var returned = codec.Read(SaveMigrationFixtures.Json(returnBlocked));
+            Check.Equal(LoadStatus.Loaded, returned.Status);
+            Check.Equal(new Position2(320, 280), returned.Snapshot!.PlayerPosition);
+            Check.Equal(StreetFixtures.Current().Profiles["soup_shop"].Anchors["safe"], returned.Snapshot.ReturnContext!.Position);
+            Check.True(returned.Message.Contains("安全位置"), "回忆返回位置回退应提示安全位置");
         }));
     }
 }
