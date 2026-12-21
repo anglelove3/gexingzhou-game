@@ -108,6 +108,17 @@ public sealed class CombatMatch
         return match;
     }
 
+    public static CombatMatch CreateEncounter(CombatCatalog catalog, CombatProgress progress, string encounterId,
+        CombatBounds? movementBounds = null, string difficultyId = "standard")
+    {
+        if (progress.Validate(catalog) is { } error) throw new ArgumentException(error);
+        return new(catalog, catalog.Encounter(encounterId), catalog.Stats(progress), null, null, movementBounds, difficultyId: difficultyId);
+    }
+
+    public static CombatMatch CreateFieldConflict(CombatCatalog catalog, CombatProgress progress, CombatBounds? movementBounds = null,
+        string difficultyId = "standard") =>
+        CreateEncounter(catalog, progress, "field_conflict", movementBounds, difficultyId);
+
     private CombatMatch(CombatCatalog catalog, CombatWave wave, CombatStats stats, int? initialHealth, int? randomSeed,
         CombatBounds? movementBounds, double? initialStamina = null, string? difficultyId = "standard")
     {
