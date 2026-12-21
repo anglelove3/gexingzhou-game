@@ -26,4 +26,6 @@ public sealed record WorldSnapshot
     public IReadOnlyList<StoryBout>? Bouts {get;init;}
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public EveningRunState? Evening {get;init;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CombatProgress? Growth { get; init; }
 }

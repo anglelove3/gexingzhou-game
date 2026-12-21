@@ -12,6 +12,11 @@ public sealed record CombatProgress
     public string LastWave { get; init; } = "";
     public bool CompletedRun { get; init; }
 
+    public CombatProgress Copy() => this with
+    {
+        Owned = new(Owned), Equipment = new(Equipment), Completed = new(Completed)
+    };
+
     public static CombatProgress New(CombatCatalog c) => new()
     {
         SchemaVersion = 1, ContentVersion = c.Version, RunId = Guid.NewGuid().ToString("N"), Owned = new() { "wraps", "jacket", "trainers" },

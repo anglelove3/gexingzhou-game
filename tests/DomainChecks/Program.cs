@@ -40,6 +40,7 @@ StoryBuildChecks.Register(tests);
 StoryUnlockChecks.Register(tests);
 StoryBoutChecks.Register(tests);
 SaveV5Checks.Register(tests);
+SaveV6Checks.Register(tests);
 CalendarChecks.Register(tests);
 PhoneChecks.Register(tests);
 CombatCatalogV2Checks.Register(tests);
