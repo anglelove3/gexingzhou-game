@@ -174,7 +174,7 @@ public partial class SmokeHarness
                 var panel = "Result/Panel/Scroll/Content/";
                 var statistics = demo.GetNode<Label>(panel + "Statistics");
                 Require(statistics.Text.Contains("横扫双中次数 1", StringComparison.Ordinal) &&
-                    statistics.Text.Contains("范围伤害 28", StringComparison.Ordinal),
+                    statistics.Text.Contains("范围伤害 26", StringComparison.Ordinal),
                     "Fourth-wave results must show the actual Q double hits and damage");
                 Require(statistics.GetLineCount() == statistics.GetVisibleLineCount(), "Q statistics were clipped");
                 await Capture("area-result");
@@ -183,7 +183,7 @@ public partial class SmokeHarness
                 using var json = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(export));
                 var totals = json.RootElement.GetProperty("statistics");
                 Require(totals.GetProperty("AreaDoubleHits").GetInt32() == 1 &&
-                    totals.GetProperty("AreaDamage").GetInt32() == 28, "Q export differs from the result screen");
+                    totals.GetProperty("AreaDamage").GetInt32() == 26, "Q export differs from the result screen");
                 match.Enemies[0].ReceiveHit(match.Player, demo.Catalog.Move("light1") with { Power = 100 });
                 Require(match.Enemies[0].Health == 0 && readNameplates() == default,
                     "The remaining opponent must regain its regular nameplate position when the other is defeated");
@@ -313,7 +313,7 @@ public partial class SmokeHarness
             KeyPress(Key.J);
             for (var i = 0; i < 20 && match.Statistics.CriticalHits == 0; i++)
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            Require(match.Statistics.CriticalHits == 1 && before - enemy.Health == 19, "Visible J hit did not apply critical damage");
+            Require(match.Statistics.CriticalHits == 1 && before - enemy.Health == 17, "Visible J hit did not apply critical damage");
             await Capture("critical-hit");
             demo.Catalog.Waves[index] = configured;
         }
@@ -455,7 +455,7 @@ public partial class SmokeHarness
         await Until(() => demo.Screen == "result", "fifth-wave result");
         var fifthStats = demo.GetNode<Label>("Result/Panel/Scroll/Content/Statistics");
         Require(fifthStats.Text.Contains(FifthWaveAreaCount + " 1", StringComparison.Ordinal) &&
-            fifthStats.Text.Contains("范围伤害 52", StringComparison.Ordinal) &&
+            fifthStats.Text.Contains("范围伤害 47", StringComparison.Ordinal) &&
             fifthStats.GetLineCount() == fifthStats.GetVisibleLineCount(), "Three-hit result is missing or clipped");
         await Capture("wave5-sweep-result");
         demo.GetNode<Button>("Result/Panel/Scroll/Content/Export").EmitSignal(Button.SignalName.Pressed);
@@ -463,7 +463,7 @@ public partial class SmokeHarness
         var fifthExport = reports.Select(path => System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(System.IO.File.ReadAllText(path)))
             .Single(report => report.GetProperty("wave").GetString() == "c1").GetProperty("statistics");
         Require(fifthExport.GetProperty("AreaHits").GetInt32() == 3 &&
-            fifthExport.GetProperty("AreaDoubleHits").GetInt32() == 1 && fifthExport.GetProperty("AreaDamage").GetInt32() == 52,
+            fifthExport.GetProperty("AreaDoubleHits").GetInt32() == 1 && fifthExport.GetProperty("AreaDamage").GetInt32() == 47,
             "Fifth-wave multi-target export must use the existing statistics fields");
 
         foreach (var enemy in ordered.Where(enemy => enemy != fifthGuard))

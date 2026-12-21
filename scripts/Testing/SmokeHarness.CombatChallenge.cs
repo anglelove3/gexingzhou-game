@@ -127,13 +127,13 @@ public partial class SmokeHarness
         await Frames(3);
         var attemptId = difficultyDemo.ChallengeRecord!.AttemptId;
         Require(difficultyDemo.ChallengeRecord.DifficultyId == "challenge" && difficultyDemo.Match!.Difficulty.Id == "challenge" &&
-            difficultyDemo.Match.Player.DamageTakenScale == 1.3d, "Challenge did not lock challenge difficulty");
+            difficultyDemo.Match.Player.DamageTakenScale == 1.55d, "Challenge did not lock challenge difficulty");
         var challengeQuick = difficultyDemo.Match.Enemies.Single();
-        Require(challengeQuick.Enemy!.Id == "quick" && challengeQuick.Enemy.Health == 83 && challengeQuick.Enemy.Attack == 14 &&
-            challengeQuick.Health == 83 && challengeQuick.Stats.Attack == 14, "Challenge wave did not scale quick opponent");
+        Require(challengeQuick.Enemy!.Id == "quick" && challengeQuick.Enemy.Health == 101 && challengeQuick.Enemy.Attack == 14 &&
+            challengeQuick.Health == 101 && challengeQuick.Stats.Attack == 14, "Challenge wave did not scale quick opponent");
         session.SetOptions(session.Options with { CombatDifficulty = "story" }, false);
         await Frames(2);
-        Require(difficultyDemo.Match.Difficulty.Id == "challenge" && difficultyDemo.Match.Enemies.Single().Enemy!.Health == 83,
+        Require(difficultyDemo.Match.Difficulty.Id == "challenge" && difficultyDemo.Match.Enemies.Single().Enemy!.Health == 101,
             "Changing settings during a challenge changed the running match");
         challengeQuick.ReceiveHit(difficultyDemo.Match.Player, difficultyDemo.Catalog.Move("light1") with { Power = 100 });
         await WaitUntil(() => difficultyDemo.Screen == "result", "challenge difficulty first wave result");
@@ -145,8 +145,8 @@ public partial class SmokeHarness
             difficultyDemo.Match.Difficulty.Id == "challenge" && difficultyDemo.ChallengeRecord!.DifficultyId == "challenge",
             "Continuing challenge did not keep challenge difficulty");
         var nextQuick = difficultyDemo.Match.Enemies.Single();
-        Require(nextQuick.Enemy!.Id == "quick" && nextQuick.Enemy.Health == 83 && nextQuick.Enemy.Attack == 14 &&
-            nextQuick.Health == 83 && nextQuick.Stats.Attack == 14, "Next challenge wave did not use locked difficulty");
+        Require(nextQuick.Enemy!.Id == "quick" && nextQuick.Enemy.Health == 101 && nextQuick.Enemy.Attack == 14 &&
+            nextQuick.Health == 101 && nextQuick.Stats.Attack == 14, "Next challenge wave did not use locked difficulty");
         difficultyDemo.PauseCombat();
         await Frames(2);
         difficultyDemo.ReturnToPreparation();

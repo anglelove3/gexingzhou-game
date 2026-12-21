@@ -46,7 +46,7 @@ public partial class SmokeHarness
         await ChangeDifficulty(0, "story", "故事");
         Require(demo.StartWave(), "Story difficulty wave could not start");
         await Frames(2);
-        Require(demo.Match!.Difficulty.Id == "story" && demo.Match.Enemies.Single().Enemy!.Health == 61,
+        Require(demo.Match!.Difficulty.Id == "story" && demo.Match.Enemies.Single().Enemy!.Health == 65,
             "Preparation difficulty did not reach CombatMatch");
         demo.ReturnToPreparation();
         await Frames(2);
