@@ -48,6 +48,8 @@ public partial class GameSession : Node
     public SettingsRepository Preferences {get;private set;}=null!;
     public LocalEventRecorder Recorder {get;private set;}=null!;
     public string EventWarning {get;private set;}="";
+    public LocalCombatTelemetry Telemetry {get;private set;}=null!;
+    public string TelemetryWarning {get;private set;}="";
     public string FontWarning {get;private set;}="";
     public FlowState Flow {get;set;} = FlowState.Field;
     public CombatCatalog? CombatCatalog {get;private set;}
@@ -135,6 +137,7 @@ public partial class GameSession : Node
         Saves=new(SaveDirectory,"auto",codec);ManualSaves=new(SaveDirectory,"manual",codec);
         InitializePreferences();Snapshot=Navigation!=null?SaveV5Codec.CreateNew(Options,Navigation):new(){SchemaVersion=5,ContentVersion="vs01-0.5",PlayerPosition=new(320,460),Settings=Options,Bouts=Array.Empty<StoryBout>()};
         Recorder=new(System.IO.Path.Combine(SaveDirectory,"behavior"),Options.RecordEventsEnabled);
+        Telemetry=new(System.IO.Path.Combine(SaveDirectory,"telemetry"),Options.RecordEventsEnabled);
         try
         {
             var catalog=GeXingzhou.Domain.CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
@@ -220,7 +223,7 @@ public partial class GameSession : Node
         return result;
     }
     public void ResetCalendar()=>CalendarState=Calendar!=null?CalendarReducer.StartNew(Calendar):null;
-    public void SetOptions(GameSettings options,bool persist=true){Options=options.Normalize();Snapshot=Snapshot with {Settings=Options};Recorder.Enabled=Options.RecordEventsEnabled;if(persist)EventWarning=Preferences.Save(Options).Message;}
+    public void SetOptions(GameSettings options,bool persist=true){Options=options.Normalize();Snapshot=Snapshot with {Settings=Options};Recorder.Enabled=Options.RecordEventsEnabled;Telemetry.Enabled=Options.RecordEventsEnabled;if(persist)EventWarning=Preferences.Save(Options).Message;}
     public Theme CreateUiTheme()
     {
         var template=GD.Load<Theme>("res://assets/theme.tres");var font=template.DefaultFont;
@@ -231,6 +234,39 @@ public partial class GameSession : Node
     private void Record(string id,string choice,string opportunity)
     {
         var r=Recorder.TryAppend(new(){PlaythroughId=Snapshot.PlaythroughId,SceneId=Snapshot.SceneId,EventId=id,OpportunityId=opportunity,ChoiceCode=choice.ToLowerInvariant(),CheckpointId=JsonNamingPolicy.SnakeCaseLower.ConvertName(Snapshot.Stage.ToString()),ActiveMilliseconds=Snapshot.SceneActiveMilliseconds.GetValueOrDefault(Snapshot.SceneId)});if(!r.Success)EventWarning=r.Message;
+    }
+    public RecordResult RecordCombatTelemetry(CombatMatch match, CombatProgress progress, string mode,
+        string? challengeAttemptId = null, int? waveIndex = null)
+    {
+        var stats = match.Statistics.Copy();
+        var record = new CombatTelemetryRecord
+        {
+            CombatVersion = match.Catalog.Version,
+            BalanceVersion = match.Catalog.BalanceVersion,
+            ConfigHash = match.Catalog.ConfigHash,
+            PlaythroughId = Snapshot.PlaythroughId,
+            Mode = mode,
+            Difficulty = match.Difficulty.Id,
+            WaveId = match.Wave.Id,
+            OpponentIds = match.Wave.Enemies.ToArray(),
+            Level = match.Catalog.Level(progress.Experience),
+            Equipment = new CombatTelemetryEquipment
+            {
+                Weapon = progress.Equipment.GetValueOrDefault("weapon") ?? "",
+                Coat = progress.Equipment.GetValueOrDefault("coat") ?? "",
+                Shoes = progress.Equipment.GetValueOrDefault("shoes") ?? ""
+            },
+            Result = match.Result switch { CombatResult.Won => "won", CombatResult.Lost => "lost", _ => "abandoned" },
+            PlayerHealthEnd = match.Player.Health,
+            ActiveSeconds = stats.ActiveSeconds,
+            TotalSeconds = stats.TotalSeconds,
+            Statistics = stats,
+            ChallengeAttemptId = challengeAttemptId,
+            WaveIndex = waveIndex
+        };
+        var written = Telemetry.TryAppend(record);
+        if (!written.Success) TelemetryWarning = written.Message;
+        return written;
     }
     public SaveResult SaveCheckpoint(){if(InHotelPreview)return new(false,HotelSaveBlockedMessage);var r=Saves.Save(Snapshot);SaveMessage=r.Success?"":r.Message;return r;}
     public SaveResult SaveManual(){if(InHotelPreview){SaveMessage=HotelSaveBlockedMessage;return new(false,HotelSaveBlockedMessage);}var r=ManualSaves.Save(Snapshot);SaveMessage=r.Message;return r;}

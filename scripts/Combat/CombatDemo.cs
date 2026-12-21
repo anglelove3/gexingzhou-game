@@ -16,6 +16,7 @@ public partial class CombatDemo : Control
     private GameSession gameSession = null!;
     private string CurrentDifficulty => gameSession.Options.CombatDifficulty;
     private CombatProgress? pendingReward, attemptProgress;
+    private CombatMatch? telemetryRecorded;
     private bool blockedSave, focused = true;
     private string selectedWave = "a1", saveDirectory = "";
     private double accumulator;
@@ -299,10 +300,20 @@ public partial class CombatDemo : Control
 
     public void ResumeCombat() { if (Screen == "pause") ChangeScreen("fight"); }
 
+    private void RecordTelemetryOnce(CombatMatch match, CombatProgress progress, string mode, string? attemptId = null, int? waveIndex = null)
+    {
+        if (ReferenceEquals(telemetryRecorded, match)) return;
+        telemetryRecorded = match;
+        gameSession.RecordCombatTelemetry(match, progress, mode, attemptId, waveIndex);
+    }
+
     public void ReturnToPreparation()
     {
+        bool wasChallenge = challenge != null;
         if (!EndChallenge()) return;
         if (pendingReward != null) return;
+        if (!wasChallenge && Match is { Result: CombatResult.Running } running)
+            RecordTelemetryOnce(running, attemptProgress ?? Progress, "practice");
         Match = null; arena.Match = null; ShowPreparation();
     }
 
@@ -350,8 +361,11 @@ public partial class CombatDemo : Control
 
     private void ReturnToMenu()
     {
+        bool wasChallenge = challenge != null;
         if (!EndChallenge()) return;
         if (pendingReward != null && !CommitReward()) return;
+        if (!wasChallenge && Match is { Result: CombatResult.Running } running)
+            RecordTelemetryOnce(running, attemptProgress ?? Progress, "practice");
         if (settings.IsOpen) settings.Close();
         choices.Close(); GetTree().ChangeSceneToFile("res://scenes/Boot.tscn");
     }
@@ -393,6 +407,7 @@ public partial class CombatDemo : Control
         GetNode<Button>(ResultPath + "Retry").Visible = true;
         GetNode<Button>(ResultPath + "Export").Disabled = false;
         if (challenge != null) { ShowChallengeResult(); return; }
+        RecordTelemetryOnce(Match!, attemptProgress ?? Progress, "practice");
         ChangeScreen("result"); bool won = Match!.Result == CombatResult.Won;
         GetNode<Label>(ResultPath + "Title").Text = won ? "本波完成" : "调整一下，再试一次";
         if (won)

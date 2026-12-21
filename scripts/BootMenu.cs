@@ -70,6 +70,7 @@ public partial class BootMenu : Control
             }
             if(s.FontWarning.Length>0)message.Text+="\n"+s.FontWarning;
             if(s.EventWarning.Length>0)message.Text+="\n"+s.EventWarning;
+            if(s.TelemetryWarning.Length>0)message.Text+="\n"+s.TelemetryWarning;
             if(start.Disabled)settings.GrabFocus();else start.GrabFocus();
         }
         catch(InvalidOperationException ex){SceneBindings.ReportFailure(this,ex.Message);}

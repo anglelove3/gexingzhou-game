@@ -318,6 +318,7 @@ public partial class MainView : Control
                 (bool Credited, string Message) growth = draft.Result == CombatResult.Won ? session.CreditGrowth(waveId) : (false, "");
                 var recorded = session.RecordBout(draft with { Mode = mode, OpponentId = opponentId, WaveId = waveId,
                     WeaponId = match.Player.Stats.Weapon.Id, GrowthCredited = growth.Credited });
+                session.RecordCombatTelemetry(match, spar.Progress, mode);
                 if (!recorded.Success) ShowNonBlockingNotice("战绩", "这一场没能记进存档：" + recorded.Message);
                 else if (growth.Message.Length > 0 && growth.Message != GameSession.GrowthAlreadyCredited) ShowNonBlockingNotice("成长", growth.Message);
                 var arrived = StoryUnlockPolicy.Unlocked(session.Snapshot).Where(id => !unlockedBefore.Contains(id)).ToArray();

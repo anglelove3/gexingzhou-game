@@ -57,8 +57,9 @@ public partial class CombatDemo
     private void ShowChallengeResult()
     {
         challenge!.FinishWave(Match!);
-        ChangeScreen("result");
         var record = challenge.Record;
+        RecordTelemetryOnce(Match!, record.Progress, "challenge", record.AttemptId, record.Waves.Count - 1);
+        ChangeScreen("result");
         var saved = SaveChallenge();
         GetNode<Label>(ResultPath + "Title").Text = record.Outcome == ChallengeOutcome.Won ? "连战完成" :
             record.Outcome == ChallengeOutcome.Lost ? "本次连战结束" : "连战波次完成";
@@ -83,7 +84,11 @@ public partial class CombatDemo
     {
         if (challenge == null) return true;
         if (challengeSavePending && !SaveChallenge()) return false;
+        var snapshot = challenge.Record;
+        var abandoned = snapshot.Outcome == ChallengeOutcome.Running && Match is { Result: CombatResult.Running } ? Match : null;
         challenge.End();
+        if (abandoned != null)
+            RecordTelemetryOnce(abandoned, snapshot.Progress, "challenge", snapshot.AttemptId, snapshot.Waves.Count);
         if (!SaveChallenge())
         {
             ChangeScreen("result");

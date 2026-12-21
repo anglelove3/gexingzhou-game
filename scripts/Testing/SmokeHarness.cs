@@ -48,6 +48,7 @@ public partial class SmokeHarness : Node
             if(suite=="PhoneAudio"){await PhoneAudioChecks();GD.Print("GODOT_CHECKS_PASS PhoneAudio");await DrainAudio();GetTree().Quit();return;}
             if(suite=="MemoryInterruption"){await MemoryInterruptionChecks();GD.Print("GODOT_CHECKS_PASS MemoryInterruption");await DrainAudio();GetTree().Quit();return;}
             if(suite=="ModalFocus"){await ModalFocusChecks();GD.Print("GODOT_CHECKS_PASS ModalFocus");await DrainAudio();GetTree().Quit();return;}
+            if(suite=="CombatTelemetry"){await CombatTelemetryChecks();GD.Print("GODOT_CHECKS_PASS CombatTelemetry");await DrainAudio();GetTree().Quit();return;}
             if(suite=="PlaytestFeedback"){await PlaytestFeedbackChecks();GD.Print("GODOT_CHECKS_PASS PlaytestFeedback");await DrainAudio();GetTree().Quit();return;}
             if(suite=="CapturePlaytestFeedback"){
                 if(DisplayServer.GetName()=="headless")throw new Exception("Capture requires real rendering");
