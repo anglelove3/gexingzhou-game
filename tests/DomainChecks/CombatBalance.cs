@@ -2,12 +2,11 @@ using GeXingzhou.Domain;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace GeXingzhou.DomainChecks;
 
 public sealed record BalanceWave(string Wave, string Result, int HealthStart, int HealthEnd, CombatStatistics Statistics);
-public sealed record BalanceAttempt(string Arm, string Mode, string Equipment, string Strategy, int Layout, string ConfigHash,
+public sealed record BalanceAttempt(string Difficulty, string Mode, string Equipment, string Strategy, int Layout, string ConfigHash,
     string Result, int CompletedWaves, int Health, List<BalanceWave> Waves)
 {
     public double TotalSeconds => Waves.Sum(w => w.Statistics.TotalSeconds);
@@ -16,16 +15,11 @@ public sealed record BalanceAttempt(string Arm, string Mode, string Equipment, s
 public static class CombatBalance
 {
     private static readonly string[] Strategies = { "light", "adaptive", "counter" };
-
-    public static CombatCatalog Baseline(CombatCatalog catalog)
+    public const int SurvivalAttempts = 243;
+    public static readonly (string Id, double TargetRate, int MinWins, int MaxWins)[] DifficultyTargets =
     {
-        var data = JsonNode.Parse(catalog.SourceJson)!;
-        data["balanceVersion"] = "combat-builds-baseline-0.1";
-        foreach (var item in data["items"]!.AsArray())
-            foreach (var field in new[] { "comboStaminaRestore", "guardBreakPower", "chargedExtraCost", "perfectGuardFrames", "riposteFrames", "riposteCooldown", "ripostePower" })
-                item!.AsObject().Remove(field);
-        return CombatCatalog.Parse(data.ToJsonString());
-    }
+        ("story", .80, 190, 199), ("standard", .55, 129, 138), ("challenge", .35, 81, 89)
+    };
 
     public static List<CombatProgress> Loadouts(CombatCatalog catalog)
     {
@@ -39,15 +33,16 @@ public static class CombatBalance
         return result;
     }
 
-    public static BalanceAttempt Sample(CombatCatalog catalog, CombatProgress progress, int strategy, int layout, bool survival, string arm = "mechanics")
+    public static BalanceAttempt Sample(CombatCatalog catalog, CombatProgress progress, int strategy, int layout, bool survival, string difficulty = "standard")
     {
         if (strategy is < 0 or > 2 || layout is < 0 or > 2) throw new ArgumentOutOfRangeException();
-        var challenge = survival ? CombatChallenge.Start(catalog, progress) : null;
+        var difficultyConfig = catalog.ResolveDifficulty(difficulty);
+        var challenge = survival ? CombatChallenge.Start(catalog, progress, difficultyConfig.Id) : null;
         var waves = new List<BalanceWave>(); string result = "Won"; int complete = 0, health = catalog.Stats(progress).Health;
         foreach (var wave in catalog.Waves)
         {
             var seed = 1000 + strategy * 100 + layout * 10 + complete;
-            var match = challenge?.CreateMatch(seed) ?? new CombatMatch(catalog, progress, wave.Id, randomSeed: seed);
+            var match = challenge?.CreateMatch(seed) ?? new CombatMatch(catalog, progress, wave.Id, randomSeed: seed, difficultyId: difficultyConfig.Id);
             int start = match.Player.Health;
             foreach (var enemy in match.Enemies)
             {
@@ -69,7 +64,7 @@ public static class CombatBalance
             }
         }
         var equipment = string.Join("/", new[] { "weapon", "coat", "shoes" }.Select(slot => progress.Equipment[slot]));
-        return new(arm, survival ? "survival" : "replay", equipment, Strategies[strategy], layout, catalog.ConfigHash, result, complete, health, waves);
+        return new(difficultyConfig.Id, survival ? "survival" : "replay", equipment, Strategies[strategy], layout, catalog.ConfigHash, result, complete, health, waves);
     }
 
     private sealed class Policy(int strategy)
@@ -113,57 +108,88 @@ public static class CombatBalance
             throw new ArgumentException("Output requires a fresh test-output child directory.");
         Directory.CreateDirectory(output);
         var current = CombatChecks.Catalog();
-        int referenceIndex = Array.IndexOf(args, "--reference-config");
-        if (referenceIndex >= 0 && referenceIndex + 1 >= args.Length) throw new ArgumentException("Supply a reference JSON path.");
-        var baseline = referenceIndex >= 0 ? CombatCatalog.Parse(File.ReadAllText(args[referenceIndex + 1])) : Baseline(current);
+        var loadouts = Loadouts(current);
         var results = new List<BalanceAttempt>();
-        foreach (var arm in new[] { (Name: "baseline", Catalog: baseline), (Name: "mechanics", Catalog: current) })
+        foreach (var arm in DifficultyTargets)
         {
-            foreach (var p in Loadouts(arm.Catalog))
+            foreach (var p in loadouts)
             foreach (var survival in new[] { false, true })
             for (int strategy = 0; strategy < 3; strategy++)
-            for (int layout = 0; layout < 3; layout++) results.Add(Sample(arm.Catalog, p, strategy, layout, survival, arm.Name));
-            Console.WriteLine("BALANCE_ARM_PASS " + arm.Name + " attempts=486");
+            for (int layout = 0; layout < 3; layout++)
+                results.Add(Sample(current, p, strategy, layout, survival, arm.Id));
+            int wins = results.Count(r => r.Difficulty == arm.Id && r.Mode == "survival" && r.Result == "Won");
+            Console.WriteLine($"BALANCE_ARM_PASS difficulty={arm.Id} attempts=486 survival_wins={wins}/{SurvivalAttempts} winrate={Percent(wins, SurvivalAttempts)}");
         }
         File.WriteAllText(Path.Combine(output, "samples.json"), JsonSerializer.Serialize(new
         {
-            protocol = "combat-balance-1", strategyVersion = "policies-20261209-3", level = 5, maximumStepsPerWave = 7200,
+            protocol = "combat-balance-2", strategyVersion = "policies-20261209-3", level = 10, maximumStepsPerWave = 7200,
             assemblyVersion = typeof(CombatBalance).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
                 .Cast<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion,
             strategySha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes("tests/DomainChecks/CombatBalance.cs")
                 .Concat(File.ReadAllBytes("scripts/Testing/CombatAutomation.cs")).ToArray())).ToLowerInvariant(),
-            baselineConfig = baseline.SourceJson, mechanicsConfig = current.SourceJson, samples = results
+            storyConfig = current.SourceJson, standardConfig = current.SourceJson, challengeConfig = current.SourceJson, samples = results
         }, new JsonSerializerOptions { WriteIndented = true }));
-        var report = new StringBuilder("# 战斗配置对照测量\n\n自动化控制条件为5级、全装备，3策略、3固定站位，27搭配。每个参数组486尝试，基线与当前合计972尝试，最多5832波。单波上限7200运行步，命中停顿计入。\n\n");
-        report.AppendLine(referenceIndex >= 0 ? "本次baseline来自--reference-config指定的完整旧配置，mechanics为当前配置。\n" : "本次baseline移除武器特殊机制，mechanics保留当前机制。\n");
-        report.AppendLine($"机制配置SHA256 `{current.ConfigHash}`，基线 `{baseline.ConfigHash}`。策略源码见tests/DomainChecks/CombatBalance.cs及scripts/Testing/CombatAutomation.cs，版本policies-20261209-3。明细及完整派生配置保存在本地samples.json。\n");
-        report.AppendLine("| 参数组 | 模式 | 策略 | 武器 | 胜/败/超时 | 胜利平均总秒 | 平均完成波 | 回气次数 | 及时格挡 | 反击命中 | 破势命中 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
-        foreach (var group in results.GroupBy(r => (r.Arm, r.Mode, r.Strategy, Weapon: r.Equipment.Split('/')[0])))
+        var report = new StringBuilder("# 战斗三档难度矩阵测量（combat-balance-2）\n\n自动化控制条件为10级满级全解锁，27搭配 × 3策略（light/adaptive/counter）× 3站位（0/X+32/Y+12）× 2模式（replay单波/survival连战），每档486尝试，三档合计1458尝试，每档最多8波。单波上限7200步，命中停顿计入；同一配对三档使用同一随机种子。结果仅用于自动策略对照，不代替真人试玩。\n\n");
+        report.AppendLine($"三档配置均来自当前战斗目录，SHA256 均为 `{current.ConfigHash}`（story / standard / challenge）。策略源码见 tests/DomainChecks/CombatBalance.cs 及 scripts/Testing/CombatAutomation.cs，版本 policies-20261209-3。明细及完整样本保存在本地 samples.json。\n");
+        report.AppendLine("## survival 主表（每档243次）\n\n| 难度 | 目标胜率 | 目标区间 | 胜/败/超时 | 胜率 | 平均完成波 | 目标判定 |\n| --- | --- | --- | --- | --- | --- | --- |");
+        foreach (var arm in DifficultyTargets)
         {
-            var wins = group.Where(r => r.Result == "Won").ToArray();
-            var seconds = wins.Length > 0 ? wins.Average(r => r.TotalSeconds).ToString("0.0", CultureInfo.InvariantCulture) : "暂无";
-            var stats = group.SelectMany(r => r.Waves).Select(w => w.Statistics).ToArray();
-            report.AppendLine($"| {group.Key.Arm} | {group.Key.Mode} | {group.Key.Strategy} | {group.Key.Weapon} | {wins.Length}/{group.Count(r => r.Result == "Lost")}/{group.Count(r => r.Result == "Timeout")} | {seconds} | {group.Average(r => r.CompletedWaves):0.00} | {stats.Sum(s => s.StaminaReturns)} | {stats.Sum(s => s.PerfectGuards)} | {stats.Sum(s => s.RiposteHits)} | {stats.Sum(s => s.BreakHits)} |");
+            var rows = results.Where(r => r.Difficulty == arm.Id && r.Mode == "survival").ToArray();
+            int wins = rows.Count(r => r.Result == "Won");
+            bool pass = wins >= arm.MinWins && wins <= arm.MaxWins;
+            report.AppendLine($"| {arm.Id} | {Percent(arm.TargetRate)} | {arm.MinWins}-{arm.MaxWins} | {Wins(rows)} | {Percent(wins, rows.Length)} | {AverageCompleted(rows)} | {(pass ? "达标" : "未达标")} |");
         }
-        report.AppendLine("\n每行27个确定性样本，覆盖该武器的9种衣鞋组合和3站位。胜利时间只统计六波胜利样本，失败和超时单列。策略读取精确坐标与动作状态，格挡策略精确读取生效帧，结果用于条件对照。真人胜率、手感、阅读时长与首次学习仍待测。伤害明细同时保留计算伤害与有效扣血，总时间包含命中停顿。\n");
-        report.AppendLine("## 机制组连战装备组合\n\n每行固定包含3策略×3站位，共9次尝试。均值中的失败/超时样本保留其截至结束时的累计量，完成时间仅采用六波胜利样本。\n\n| 武器/上衣/鞋 | 胜/败/超时 | 平均完成波 | 胜利平均秒 | 平均有效伤害 | 平均承伤 | 平均耐力不足 | 平均结束生命 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
-        foreach (var group in results.Where(r => r.Arm == "mechanics" && r.Mode == "survival").GroupBy(r => r.Equipment))
+        report.AppendLine("\n## survival 按策略\n\n| 难度 | 策略 | 胜/败/超时 | 胜率 | 胜利平均总秒 | 平均完成波 |\n| --- | --- | --- | --- | --- | --- |");
+        foreach (var arm in DifficultyTargets)
+        foreach (var strategy in Strategies)
         {
-            var wins = group.Where(r => r.Result == "Won").ToArray();
-            var seconds = wins.Length > 0 ? wins.Average(r => r.TotalSeconds).ToString("0.0", CultureInfo.InvariantCulture) : "暂无";
-            report.AppendLine($"| {group.Key} | {wins.Length}/{group.Count(r => r.Result == "Lost")}/{group.Count(r => r.Result == "Timeout")} | {group.Average(r => r.CompletedWaves):0.00} | {seconds} | {group.Average(r => r.Waves.Sum(w => w.Statistics.EffectiveDamage)):0.0} | {group.Average(r => r.Waves.Sum(w => w.Statistics.DamageTaken)):0.0} | {group.Average(r => r.Waves.Sum(w => w.Statistics.EmptyStamina)):0.0} | {group.Average(r => r.Health):0.0} |");
+            var rows = results.Where(r => r.Difficulty == arm.Id && r.Mode == "survival" && r.Strategy == strategy).ToArray();
+            report.AppendLine($"| {arm.Id} | {strategy} | {Wins(rows)} | {Percent(rows.Count(r => r.Result == "Won"), rows.Length)} | {WinSeconds(rows)} | {AverageCompleted(rows)} |");
         }
-        var baselineRows = results.Where(r => r.Arm == "baseline").ToDictionary(r => (r.Mode, r.Equipment, r.Strategy, r.Layout));
-        report.AppendLine("\n## 相同条件配对差异\n\n每组采用相同装备、策略、模式和站位配对。时间差为机制减基线，仅采用双方六波胜利的配对。负值表示该配对机制组较快。转胜/转败统计全部27个配对，避免直接把不同胜利样本的均值视为机制收益。\n\n| 模式 | 策略 | 武器 | 双方胜利配对 | 平均时间差秒 | 基线败转胜 | 基线胜转败 |\n| --- | --- | --- | --- | --- | --- | --- |");
-        foreach (var group in results.Where(r => r.Arm == "mechanics").GroupBy(r => (r.Mode, r.Strategy, Weapon: r.Equipment.Split('/')[0])))
+        report.AppendLine("\n## survival 按武器\n\n| 难度 | 武器 | 胜/败/超时 | 胜率 | 胜利平均总秒 | 平均完成波 |\n| --- | --- | --- | --- | --- | --- |");
+        foreach (var arm in DifficultyTargets)
+        foreach (var weapon in new[] { "wraps", "gloves", "stick" })
         {
-            var pairs = group.Select(r => (Current: r, Baseline: baselineRows[(r.Mode, r.Equipment, r.Strategy, r.Layout)])).ToArray();
-            var bothWon = pairs.Where(p => p.Current.Result == "Won" && p.Baseline.Result == "Won").ToArray();
-            var delta = bothWon.Length == 0 ? "暂无" : bothWon.Average(p => p.Current.TotalSeconds - p.Baseline.TotalSeconds).ToString("0.00", CultureInfo.InvariantCulture);
-            report.AppendLine($"| {group.Key.Mode} | {group.Key.Strategy} | {group.Key.Weapon} | {bothWon.Length} | {delta} | {pairs.Count(p => p.Current.Result == "Won" && p.Baseline.Result != "Won")} | {pairs.Count(p => p.Current.Result != "Won" && p.Baseline.Result == "Won")} |");
+            var rows = results.Where(r => r.Difficulty == arm.Id && r.Mode == "survival" && r.Equipment.StartsWith(weapon + "/", StringComparison.Ordinal)).ToArray();
+            report.AppendLine($"| {arm.Id} | {weapon} | {Wins(rows)} | {Percent(rows.Count(r => r.Result == "Won"), rows.Length)} | {WinSeconds(rows)} | {AverageCompleted(rows)} |");
+        }
+        report.AppendLine("\n## survival 27 搭配\n\n每行固定 3 策略 × 3 站位 = 9 次尝试。\n\n| 难度 | 武器/上衣/鞋 | 胜/败/超时 | 胜率 | 胜利平均总秒 | 平均完成波 | 平均结束生命 |\n| --- | --- | --- | --- | --- | --- | --- |");
+        foreach (var arm in DifficultyTargets)
+        foreach (var loadout in loadouts)
+        {
+            var equipment = string.Join("/", new[] { "weapon", "coat", "shoes" }.Select(slot => loadout.Equipment[slot]));
+            var rows = results.Where(r => r.Difficulty == arm.Id && r.Mode == "survival" && r.Equipment == equipment).ToArray();
+            report.AppendLine($"| {arm.Id} | {equipment} | {Wins(rows)} | {Percent(rows.Count(r => r.Result == "Won"), rows.Length)} | {WinSeconds(rows)} | {AverageCompleted(rows)} | {rows.Average(r => r.Health).ToString("0.0", CultureInfo.InvariantCulture)} |");
+        }
+        report.AppendLine("\n## replay 参考表\n\n每档 replay 为单波参考，不计入目标判定。\n\n| 难度 | 策略 | 胜/败/超时 | 胜率 | 胜利平均总秒 | 平均完成波 |\n| --- | --- | --- | --- | --- | --- |");
+        foreach (var arm in DifficultyTargets)
+        foreach (var strategy in Strategies)
+        {
+            var rows = results.Where(r => r.Difficulty == arm.Id && r.Mode == "replay" && r.Strategy == strategy).ToArray();
+            report.AppendLine($"| {arm.Id} | {strategy} | {Wins(rows)} | {Percent(rows.Count(r => r.Result == "Won"), rows.Length)} | {WinSeconds(rows)} | {AverageCompleted(rows)} |");
         }
         File.WriteAllText(Path.Combine(output, "summary.md"), report.ToString(), new UTF8Encoding(false));
+        bool allPass = DifficultyTargets.All(arm =>
+        {
+            int wins = results.Count(r => r.Difficulty == arm.Id && r.Mode == "survival" && r.Result == "Won");
+            if (wins >= arm.MinWins && wins <= arm.MaxWins) return true;
+            Console.WriteLine($"BALANCE_TARGET_MISS difficulty={arm.Id} wins={wins} target={arm.MinWins}-{arm.MaxWins}");
+            return false;
+        });
+        if (!allPass) return 2;
         Console.WriteLine($"BALANCE_PASS attempts={results.Count} waves={results.Sum(r => r.Waves.Count)} output={output}");
         return 0;
+    }
+
+    private static string Percent(double rate) => (rate * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+    private static string Percent(int wins, int total) => Percent((double)wins / total);
+    private static string Wins(IReadOnlyCollection<BalanceAttempt> rows) =>
+        $"{rows.Count(r => r.Result == "Won")}/{rows.Count(r => r.Result == "Lost")}/{rows.Count(r => r.Result == "Timeout")}";
+    private static string AverageCompleted(IReadOnlyCollection<BalanceAttempt> rows) =>
+        rows.Average(r => r.CompletedWaves).ToString("0.00", CultureInfo.InvariantCulture);
+    private static string WinSeconds(IReadOnlyCollection<BalanceAttempt> rows)
+    {
+        var wins = rows.Where(r => r.Result == "Won").ToArray();
+        return wins.Length > 0 ? wins.Average(r => r.TotalSeconds).ToString("0.0", CultureInfo.InvariantCulture) : "暂无";
     }
 }
