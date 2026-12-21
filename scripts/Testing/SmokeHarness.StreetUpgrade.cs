@@ -6,8 +6,8 @@ public partial class SmokeHarness
     private async Task StreetUpgradeChecks()
     {
         var session=GetNode<GameSession>("/root/GameSession");session.NewGame();
-        Require(session.SaveDirectory.Replace('\\','/').EndsWith("/v5",StringComparison.Ordinal),"Runtime save root is not v5");
-        Require(session.Snapshot.SchemaVersion==5&&session.Snapshot.ContentVersion=="vs01-0.5","Runtime new game is not v5");
+        Require(session.SaveDirectory.Replace('\\','/').EndsWith("/v6",StringComparison.Ordinal),"Runtime save root is not v6");
+        Require(session.Snapshot.SchemaVersion==6&&session.Snapshot.ContentVersion=="vs01-0.6"&&session.Snapshot.Growth!=null,"Runtime new game is not v6");
         var frozen=session.GetType().GetProperty("FrozenV3Navigation")?.GetValue(session) as NavigationCatalog;
         Require(frozen!=null,"Frozen v3 navigation is not exposed");
         Require(frozen!.Profiles["convenience_street"].Mode==WorldMode.Horizontal,"Frozen v3 street changed");
@@ -24,8 +24,8 @@ public partial class SmokeHarness
         var runtime=fixture.Snapshot;var flow=fixture.Flow;
         Require(fixture.ProbeResume(false).Source==VersionedResumeSource.V3,"Runtime did not select v3 source");
         var upgraded=fixture.TryUpgradePrevious(false);
-        Require(upgraded.Status==LoadStatus.Loaded&&upgraded.Snapshot!.SchemaVersion==5&&upgraded.Snapshot.PlayerPosition==new Position2(600,520),"V3 street did not map into v5 main street");
-        Require(fixture.Saves.Load().Status==LoadStatus.Loaded,"Confirmed v3 upgrade did not write v5");
+        Require(upgraded.Status==LoadStatus.Loaded&&upgraded.Snapshot!.SchemaVersion==6&&upgraded.Snapshot.Growth!=null&&upgraded.Snapshot.PlayerPosition==new Position2(600,520),"V3 street did not map into v6 main street");
+        Require(fixture.Saves.Load().Status==LoadStatus.Loaded,"Confirmed v3 upgrade did not write v6");
         Require(System.IO.File.ReadAllBytes(sourcePath).SequenceEqual(sourceBytes)&&ReferenceEquals(fixture.Snapshot,runtime)&&fixture.Flow==flow,"V3 upgrade modified source or restored runtime before continue");
         fixture.Free();await Frames();
         await StreetV3MenuChecks(session);
@@ -51,14 +51,14 @@ public partial class SmokeHarness
             Require(button.Text.Contains(backup?"备份":"v3"),"V3 menu source label missing");
             button.EmitSignal(Button.SignalName.Pressed);await Frames();
             var choices=menu.GetNode<ChoiceController>("Choices");
-            Require(choices.IsOpen&&choices.GetNode<Label>("Panel/Content/Title").Text.Contains("v3")&&choices.GetNode<Label>("Panel/Content/Title").Text.Contains("v5"),"V3 upgrade did not explain source and target versions");
+            Require(choices.IsOpen&&choices.GetNode<Label>("Panel/Content/Title").Text.Contains("v3")&&choices.GetNode<Label>("Panel/Content/Title").Text.Contains("v6"),"V3 upgrade did not explain source and target versions");
             Require(CommunityFileState(session.SaveDirectory)==current&&ReferenceEquals(snapshot,session.Snapshot),"V3 menu wrote or restored before confirmation");
             choices.HandleKey(Key.Escape);await Frames();
-            Require(CommunityFileState(session.V3Directory)==original&&CommunityFileState(session.SaveDirectory)==current,"Cancel changed v3/v5 files");
+            Require(CommunityFileState(session.V3Directory)==original&&CommunityFileState(session.SaveDirectory)==current,"Cancel changed v3/v6 files");
             button.EmitSignal(Button.SignalName.Pressed);await Frames();GetTree().CurrentScene=null;choices.HandleKey(Key.E);await Frames(8);
             var resumed=GetTree().CurrentScene as MainView;
-            Require(resumed!=null&&resumed.World.SceneId=="convenience_street"&&resumed.World.Player.Position==new Vector2(600,520),"Confirmed v3 menu did not restore mapped v5 street");
-            Require((manual?session.ManualSaves:session.Saves).Load().Snapshot?.SchemaVersion==5,"V3 menu did not save v5 target slot");
+            Require(resumed!=null&&resumed.World.SceneId=="convenience_street"&&resumed.World.Player.Position==new Vector2(600,520),"Confirmed v3 menu did not restore mapped v6 street");
+            Require((manual?session.ManualSaves:session.Saves).Load().Snapshot?.SchemaVersion==6,"V3 menu did not save v6 target slot");
             Require((manual?session.Saves:session.ManualSaves).Load().Status==LoadStatus.NotFound,"V3 menu crossed manual/auto slots");
             Require(System.IO.File.Exists(sourcePath)&&CommunityFileState(session.V3Directory)==original,"V3 menu changed old files");
             GetTree().CurrentScene=null;resumed!.Free();menu.Free();await Frames(2);

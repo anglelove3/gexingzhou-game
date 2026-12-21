@@ -8,7 +8,7 @@ public partial class SmokeHarness
         foreach(var scenario in new[]{"empty","partial","full"})
         {
             var empty=scenario=="empty";
-            var complete=SaveV5Codec.CreateNew(s.Options,s.Navigation) with{Stage=SliceStage.SliceComplete,SceneId="soup_shop",PlayerPosition=new(400,430),
+            var complete=SaveV6Codec.CreateNew(s.Options,s.Navigation,CombatProgress.New(s.CombatCatalog!)) with{Stage=SliceStage.SliceComplete,SceneId="soup_shop",PlayerPosition=new(400,430),
                 MemoryOrdinal=1,MemoryState=new(){PushedCoinIds=new(){"c1","c2","c3","c4"},PushedTotal=5,FoodChoice=FoodChoice.Take,Completed=true},
                 ReturnContext=new("soup_shop",new(400,430),"soup.return",true),
                 CompletedActions=empty?new():new(){"candy.hey.delivered:hey-1","soup.meet:soup-seat-1","slice.complete:slice-1"},

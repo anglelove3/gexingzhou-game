@@ -21,13 +21,10 @@ public partial class SmokeHarness
         }).Success, "Could not restore the completed story");
         Require(session.SaveCheckpoint().Success, "Could not seed the completed street checkpoint");
         var savePath = System.IO.Path.Combine(session.SaveDirectory, "save.json");
-        var savedBytes = System.IO.File.ReadAllBytes(savePath);
         var catalog = CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
-        var combatDirectory = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(session.SaveDirectory)!, "combat-v1");
-        Require(new CombatRepository(combatDirectory, catalog).Save(CombatProgress.New(catalog).Reward("a1", catalog)).Success,
-            "Could not seed independent practice progress");
-        var combatPath = System.IO.Path.Combine(combatDirectory, "save.json");
-        var combatBytes = System.IO.File.ReadAllBytes(combatPath);
+        Require(session.SaveCombatGrowth(CombatProgress.New(catalog).Reward("a1", catalog)).Success, "Could not seed independent practice progress");
+        var growthBefore = session.CurrentCombatProgress();
+        var savedBytes = System.IO.File.ReadAllBytes(savePath);
         await Frames(3);
         Require(main.World.Interactions.SelectedId == "street-duel", "The unlocked spot must have normal E interaction");
         var waitingOpponent = target!.GetNode<Sprite2D>("Artwork");
@@ -218,11 +215,11 @@ public partial class SmokeHarness
         Require(bouts[5].Result == CombatResult.Lost && bouts[5].Hits == 0, "Loss ending must record a loss without player hits");
         Require(bouts.All(b => b.Hits >= 0 && b.Attacks >= 0 && b.Health >= 0 && b.Seconds >= 0), "Bout numbers out of range");
         Require(session.Saves.Load().Snapshot!.Bouts!.Count == 15, "Street practice bouts must be persisted");
-        Require(combatBytes.SequenceEqual(System.IO.File.ReadAllBytes(combatPath)), "Street practice changed independent combat progress");
-        var reset = new CombatRepository(combatDirectory, catalog);
-        Require(reset.PreserveForNewGame().Success, "Could not preserve the seeded practice progress");
-        Require(reset.Save(CombatProgress.New(catalog)).Success, "Could not reset the practice progress");
-        var creditedBytes = System.IO.File.ReadAllBytes(combatPath);
+        Require(session.CurrentCombatProgress() == growthBefore, "Street practice changed shared combat growth");
+        Require(session.ResetPracticeGrowth().Success, "Could not reset the practice progress");
+        var creditedBefore = session.CurrentCombatProgress();
+        Require(creditedBefore.Experience == 0 && creditedBefore.Completed.Count == 0, "Reset practice growth was not fresh");
+        CombatProgress? creditedAfterRound1 = null;
         for (int round = 1; round <= 2; round++)
         {
             await Frames(20);
@@ -236,17 +233,17 @@ public partial class SmokeHarness
             growth!.Match!.Enemies.Single().ReceiveHit(growth.Match.Player, growth.Catalog.Move("light1") with { Power = 100 });
             await Frames(6);
             await Finish(main);
-            var credited = session.CombatSaves!.Load();
-            Require(credited.Status == LoadStatus.Loaded && credited.Progress!.Validate(catalog) == null, "The credited practice progress must stay valid");
+            var credited = session.CurrentCombatProgress();
+            Require(credited.Validate(catalog) == null, "The credited practice progress must stay valid");
             if (round == 1)
             {
-                Require(credited.Progress!.Completed.Contains("a1") && credited.Progress.Experience == 50 && session.Snapshot.Bouts!.Last().GrowthCredited,
+                Require(credited != creditedBefore && credited.Completed.Contains("a1") && credited.Experience == 50 && session.Snapshot.Bouts!.Last().GrowthCredited,
                     "A story win must credit the unlocked independent wave");
-                creditedBytes = System.IO.File.ReadAllBytes(combatPath);
+                creditedAfterRound1 = session.CurrentCombatProgress();
             }
             else
             {
-                Require(creditedBytes.SequenceEqual(System.IO.File.ReadAllBytes(combatPath)) && !session.Snapshot.Bouts!.Last().GrowthCredited,
+                Require(creditedAfterRound1 != null && credited == creditedAfterRound1 && !session.Snapshot.Bouts!.Last().GrowthCredited,
                     "A repeated win must not rewrite the practice save");
             }
         }

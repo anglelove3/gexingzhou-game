@@ -21,7 +21,7 @@ public partial class SmokeHarness
             Require(match.Result == CombatResult.Won, "Impact fixture failed to end");
             Require(demo.Screen == "finish" && !demo.GetNode<Control>("Result").Visible, "Final hit obscured by immediate result");
             var directory = (string)DiagnosticField(demo, "saveDirectory")!;
-            Require(new CombatRepository(directory, demo.Catalog).Load().Progress!.Completed.Contains("a1"), "Reward not persisted during finish");
+            Require(session.CurrentCombatProgress().Completed.Contains("a1"), "Reward not persisted during finish");
             var clock = match.TickCount;
             demo._Notification((int)Control.NotificationApplicationFocusOut); await Frames(25);
             Require(demo.Screen == "finish" && match.TickCount == clock, "Unfocused finish advanced");
@@ -39,7 +39,7 @@ public partial class SmokeHarness
         Require(failed.StartWave(), "Save failure fixture cannot start");
         var m = failed.Match!; foreach (var e in m.Enemies) { e.X = m.Player.X + 30; e.Y = m.Player.Y; }
         var root = (string)DiagnosticField(failed, "saveDirectory")!;
-        using (var lease = new System.IO.FileStream(System.IO.Path.Combine(root, "write.lock"), System.IO.FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+        using (var lease = new System.IO.FileStream(System.IO.Path.Combine(root, "save.json"), System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
         {
             m.Player.TryAttack(failed.Catalog.Move("light1") with { Power = 100 });
             for (int i = 0; i < 20 && m.Result == CombatResult.Running; i++) await Frames(1);
@@ -50,7 +50,7 @@ public partial class SmokeHarness
         Require(failed.Screen == "prepare", "Failed reward retry lost candidate");
         var completed = failed.Progress;
         foreach (var w in failed.Catalog.Waves) completed = completed.Reward(w.Id, failed.Catalog);
-        Require(new CombatRepository(root, failed.Catalog).Save(completed).Success, "Challenge setup save failed");
+        Require(session.SaveCombatGrowth(completed).Success, "Challenge setup save failed");
         failed.Free(); await Frames(3);
         var challengeDemo = scene.Instantiate<CombatDemo>(); AddChild(challengeDemo); await Frames(3);
         Require(challengeDemo.StartChallenge(), "Challenge impact fixture failed");

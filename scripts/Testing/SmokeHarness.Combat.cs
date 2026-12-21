@@ -82,7 +82,7 @@ public partial class SmokeHarness
         KeyPress(Key.Escape); await Frames(30);
         Require(demo.Match.Statistics.HeavyAttacks == 0, "Pause released a stale charged attack without a new press");
         demo.ReturnToPreparation(); await Frames(3);
-        var story = System.Text.Json.JsonSerializer.Serialize(GetNode<GameSession>("/root/GameSession").Snapshot);
+        var storyBefore = session.Snapshot with { Growth = null };
         var pressed = new HashSet<Key>();
         void SetKey(Key key, bool down, bool pulse = false)
         {
@@ -119,7 +119,7 @@ public partial class SmokeHarness
                 {
                     var directory = (string)DiagnosticField(demo, "saveDirectory")!;
                     Require(directory.StartsWith(ProjectSettings.GlobalizePath("res://test-output/")), "Unsafe combat save fixture");
-                    blockedWrite = new System.IO.FileStream(System.IO.Path.Combine(directory, "write.lock"), System.IO.FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None);
+                    blockedWrite = new System.IO.FileStream(System.IO.Path.Combine(directory, "save.json"), System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None);
                 }
                 ApplyInput(input);
                 await Frames(1);
@@ -141,68 +141,28 @@ public partial class SmokeHarness
             GD.Print($"COMBAT_KEYBOARD_WAVE {wave.Id} xp={demo.Progress.Experience} hp={finished.Player.Health} seconds={finished.Statistics.ActiveSeconds:0.0}");
         }
         Require(demo.Progress.Experience == 1170 && demo.Progress.Owned.Count == 9, "Complete growth/equipment missing");
-        Require(story == System.Text.Json.JsonSerializer.Serialize(GetNode<GameSession>("/root/GameSession").Snapshot), "Combat changed story snapshot");
+        Require(storyBefore == (session.Snapshot with { Growth = null }), "Combat changed story snapshot outside growth");
         await Capture("combat-complete-equipment");
         demo.Free(); await Frames(3);
         var loaded = scene.Instantiate<CombatDemo>(); AddChild(loaded); await Frames(3);
         Require(loaded.Progress.Experience == 1170 && loaded.Progress.CompletedRun, "Completed combat progress failed to resume");
+        var beforeReset = System.IO.Directory.GetFiles(session.SaveDirectory, "preserved-*.json").Length;
         loaded.GetNode<Button>("Prepare/Footer/Content/Actions/Reset").EmitSignal(Button.SignalName.Pressed); await Frames(2);
         loaded.GetNode<Button>("Choices/Panel/Content/Options/Option1").EmitSignal(Button.SignalName.Pressed); await Frames(3);
-        Require(loaded.Progress.Experience == 0 && loaded.StartWave(), "Concurrent fixture reset failed");
-        bool advanced = false;
-        for (int tick = 0; tick < 12000 && loaded.Match!.Result == CombatResult.Running; tick++)
-        {
-            if (loaded.Screen == "pause")
-            {
-                foreach (var key in pressed.ToArray()) SetKey(key, false);
-                await Frames(2);
-                if (session.ApplicationFocused) loaded.ResumeCombat();
-                continue;
-            }
-            if (!advanced && loaded.Match.Enemies.Sum(e => e.Health) <= 30)
-            {
-                var directory = (string)DiagnosticField(loaded, "saveDirectory")!;
-                var remote = new CombatRepository(directory, loaded.Catalog);
-                Require(remote.Save(loaded.Progress.Reward("a1", loaded.Catalog).Reward("a2", loaded.Catalog)).Success, "Concurrent source advance failed");
-                advanced = true;
-            }
-            ApplyInput(CombatAutomation.Decide(loaded.Match)); await Frames(1);
-        }
-        foreach (var key in pressed.ToArray()) SetKey(key, false);
-        Require(advanced && loaded.Progress.Experience == 110, "Concurrent newer save did not resolve pending reward");
+        var preservedCount = System.IO.Directory.GetFiles(session.SaveDirectory, "preserved-*.json").Length;
+        Require(preservedCount >= beforeReset + 1, "Reset did not preserve the previous practice record");
+        Require(loaded.Progress.Experience == 0 && loaded.StartWave(), "Reset fixture could not start");
+        loaded.Match!.Enemies.Single().ReceiveHit(loaded.Match.Player, loaded.Catalog.Move("light1") with { Power = 1000 });
+        await WaitUntil(() => loaded.Screen == "result", "Reset reward result");
+        Require(loaded.Progress.Experience == 50 &&
+            session.CurrentCombatProgress().Experience == 50 &&
+            session.Saves.Load().Snapshot!.Growth!.Experience == 50,
+            "Reset reward did not stay single-source in snapshot and v6 save");
         loaded.GetNode<Button>("Result/Panel/Scroll/Content/Continue").EmitSignal(Button.SignalName.Pressed); await Frames(2);
-        Require(loaded.Screen == "prepare" && loaded.Progress.Experience == 110, "Concurrent settlement blocked navigation");
-        GD.Print("COMBAT_CONCURRENT_REWARD_PASS NewerProgressIncludesReward NavigationAvailable");
-        Require(loaded.StartWave(), "Cross-run fixture could not start");
-        bool restarted = false;
-        var crossRunDirectory = (string)DiagnosticField(loaded, "saveDirectory")!;
-        for (int tick = 0; tick < 12000 && loaded.Match!.Result == CombatResult.Running; tick++)
-        {
-            if (loaded.Screen == "pause")
-            {
-                foreach (var key in pressed.ToArray()) SetKey(key, false);
-                await Frames(2);
-                if (session.ApplicationFocused) loaded.ResumeCombat();
-                continue;
-            }
-            if (!restarted && loaded.Match.Enemies.Sum(e => e.Health) <= 40)
-            {
-                var remote = new CombatRepository(crossRunDirectory, loaded.Catalog);
-                Require(remote.PreserveForNewGame().Success && remote.Save(CombatProgress.New(loaded.Catalog)).Success, "Remote restart failed");
-                restarted = true;
-            }
-            ApplyInput(CombatAutomation.Decide(loaded.Match)); await Frames(1);
-        }
-        foreach (var key in pressed.ToArray()) SetKey(key, false);
-        Require(restarted && loaded.Progress.Experience == 0 && new CombatRepository(crossRunDirectory, loaded.Catalog).Load().Progress!.Experience == 0,
-            "Cross-run candidate replaced restarted progress");
-        Require(System.IO.Directory.GetFiles(crossRunDirectory, "preserved-attempt-*.json").Length == 1, "Old-run reward candidate was not preserved");
-        loaded.GetNode<Button>("Result/Panel/Scroll/Content/Continue").EmitSignal(Button.SignalName.Pressed); await Frames(2);
-        Require(loaded.Screen == "prepare" && loaded.Progress.Experience == 0, "Cross-run settlement blocked navigation");
-        GD.Print("COMBAT_NEW_RUN_PASS RestartProtected OldCandidatePreserved NavigationAvailable");
+        Require(loaded.Screen == "prepare" && loaded.Progress.Experience == 50, "Single-source reward did not continue to preparation");
         loaded.Free(); await Frames(3);
         session.SetOptions(oldOptions, false);
-        GD.Print("COMBAT_GROWTH_PASS AllWaves PhysicalKeys Level10 NineItems SavedResume StorySnapshotPreserved");
+        GD.Print("COMBAT_GROWTH_PASS AllWaves PhysicalKeys Level10 NineItems SavedResume StorySnapshotPreserved SingleSource");
         GD.Print("COMBAT_ENTRY_PASS Keyboard Movement Attack Pause Focus Equipment SaveIsolation");
     }
 }

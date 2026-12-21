@@ -13,31 +13,50 @@ public partial class GameSession : Node
     public NavigationCatalog Navigation {get;private set;}=null!;
     public NavigationCatalog FrozenV3Navigation {get;private set;}=null!;
     public NavigationCatalog FrozenV2Navigation {get;private set;}=null!;
+    public string V5Directory {get;private set;}="";
     public string V4Directory {get;private set;}="";
     public string V3Directory {get;private set;}="";
     public string V2Directory {get;private set;}="";
     public string LegacyDirectory {get;private set;}="";
+    public bool HasActiveSession {get;private set;}
+    private string growthImportNotice="";
+    public string TakeGrowthImportNotice(){var value=growthImportNotice;growthImportNotice="";return value;}
+    public void EnterMainMenu()=>HasActiveSession=false;
     public VersionedResumeOffer ProbeResume(bool manual,bool backup=false)
     {
-        if(Navigation==null||FrozenV3Navigation==null||FrozenV2Navigation==null)return new(VersionedResumeSource.Blocked,new(LoadStatus.Corrupt,null,ContentError));
+        if(Navigation==null||FrozenV3Navigation==null||FrozenV2Navigation==null||CombatCatalog==null)
+            return new(VersionedResumeSource.Blocked,new(LoadStatus.Corrupt,null,ContentError));
         var slot=manual?"manual":"auto";
-        return SaveV5UpgradePolicy.Probe(manual?ManualSaves:Saves,new SaveRepository(V4Directory,slot,new SaveV4Codec(Navigation)),new SaveRepository(V3Directory,slot,new SaveV3Codec(FrozenV3Navigation)),new SaveRepository(V2Directory,slot,new SaveV2Codec(FrozenV2Navigation)),new SaveRepository(LegacyDirectory,slot),backup);
+        return SaveV6UpgradePolicy.Probe(manual?ManualSaves:Saves,
+            new SaveRepository(V5Directory,slot,new SaveV5Codec(Navigation)),
+            new SaveRepository(V4Directory,slot,new SaveV4Codec(Navigation)),
+            new SaveRepository(V3Directory,slot,new SaveV3Codec(FrozenV3Navigation)),
+            new SaveRepository(V2Directory,slot,new SaveV2Codec(FrozenV2Navigation)),
+            new SaveRepository(LegacyDirectory,slot),backup);
     }
     public LoadResult TryUpgradeLegacy(bool manual,bool backup=false)=>TryUpgradePrevious(manual,backup);
     public LoadResult TryUpgradePrevious(bool manual,bool backup=false)
     {
         var offer=ProbeResume(manual,backup);
-        if(offer.Source is not (VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4))return offer.Result.Status==LoadStatus.Loaded?
-            new(LoadStatus.Corrupt,null,"该槽已有新版本进度，请使用继续或恢复入口。"):offer.Result;
-        var upgraded=SaveV5Adapter.Upgrade(offer.Result.Snapshot!,FrozenV2Navigation,FrozenV3Navigation,Navigation);
-        if(upgraded.Status!=LoadStatus.Loaded)return upgraded;
+        if(offer.Source is not (VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4 or VersionedResumeSource.V5))
+            return offer.Result.Status==LoadStatus.Loaded?
+                new(LoadStatus.Corrupt,null,"该槽已有新版本进度，请使用继续或恢复入口。"):offer.Result;
+        if(CombatCatalog==null||LegacyCombatCatalog==null||Navigation==null)
+            return new(LoadStatus.Corrupt,null,"战斗配置不可用，原档已保留。");
+        var import=CombatGrowthImporter.RunOnce(CombatSaveDirectory,SaveDirectory,LegacyCombatCatalog,CombatCatalog);
+        var importedGrowth=import.Outcome==GrowthImportOutcome.Imported?import.Growth:null;
+        var upgraded=SaveV6Adapter.Upgrade(offer.Result.Snapshot!,FrozenV2Navigation,FrozenV3Navigation,Navigation,CombatCatalog,importedGrowth);
+        if(upgraded.Status!=LoadStatus.Loaded){RollbackGrowthImport(import);return upgraded;}
         var snapshot=upgraded.Snapshot! with {Settings=Options};
-        if(RestoreCandidateValidator.Validate(this,snapshot) is {} invalid)return new(LoadStatus.Corrupt,null,invalid);
+        if(RestoreCandidateValidator.Validate(this,snapshot) is {} invalid)
+        {RollbackGrowthImport(import);return new(LoadStatus.Corrupt,null,invalid);}
         var saved=(manual?ManualSaves:Saves).Save(snapshot);
-        if(!saved.Success)return new(LoadStatus.IoError,null,saved.Message);
-        SaveMessage="旧进度已复制至v5；便利店街站位已适配，原档未修改。";
+        if(!saved.Success){RollbackGrowthImport(import);return new(LoadStatus.IoError,null,saved.Message);}
+        SaveMessage=upgraded.Message;
+        ApplyGrowthImportNotice(import);
         return new(LoadStatus.Loaded,snapshot,SaveMessage);
     }
+    private void RollbackGrowthImport(GrowthImportResult import){if(import.MarkerCreated)CombatGrowthImporter.RemoveMarker(SaveDirectory);}
     public string ContentError {get;private set;} = "";
     public string SaveMessage {get;private set;}="";
     public string SaveDirectory {get;private set;}="";
@@ -53,18 +72,57 @@ public partial class GameSession : Node
     public string FontWarning {get;private set;}="";
     public FlowState Flow {get;set;} = FlowState.Field;
     public CombatCatalog? CombatCatalog {get;private set;}
-    public CombatRepository? CombatSaves {get;private set;}
+    public CombatCatalog? LegacyCombatCatalog {get;private set;}
     public string CombatSaveDirectory {get;private set;}="";
-    public string CombatProgressWarning {get;private set;}="";
     public CalendarCatalog? Calendar {get;private set;}
     public CalendarState? CalendarState {get;private set;}
     public PhoneCatalog? PhoneApps {get;private set;}
-    public CombatProgress? LoadCombatProgress()
+    public CombatProgress? LoadCombatProgress()=>Snapshot.Growth;
+    public CombatProgress CurrentCombatProgress()=>Snapshot.Growth??CombatProgress.New(CombatCatalog??throw new InvalidOperationException("战斗配置不可用。"));
+    public SaveResult SaveCombatGrowth(CombatProgress next)
     {
-        if(CombatSaves==null)return null;
-        var loaded=CombatSaves.Load();
-        CombatProgressWarning=loaded.Status is LoadStatus.Loaded or LoadStatus.NotFound?"":"独立练习进度读不出来，这场按初始属性打。";
-        return loaded.Status==LoadStatus.Loaded?loaded.Progress:null;
+        if(CombatCatalog==null)return new(false,"战斗配置不可用。");
+        if(next==null)return new(false,"战斗成长记录异常。");
+        var error=next.Validate(CombatCatalog);if(error!=null)return new(false,error);
+        Snapshot=Snapshot with {Growth=next.Copy()};
+        return SaveCheckpoint();
+    }
+    public SaveResult ResetPracticeGrowth()
+    {
+        if(CombatCatalog==null)return new(false,"战斗配置不可用。");
+        var preserved=Saves.PreserveForNewGame();
+        if(!preserved.Success)return preserved;
+        return SaveCombatGrowth(CombatProgress.New(CombatCatalog));
+    }
+    private void ApplyGrowthImportNotice(GrowthImportResult import)
+    {
+        if(import.Outcome==GrowthImportOutcome.Imported)growthImportNotice=CombatGrowthImporter.ImportedNotice;
+        else if(import.Outcome==GrowthImportOutcome.Invalid)growthImportNotice=CombatGrowthImporter.InvalidNotice;
+    }
+    private CombatProgress NewGrowthForFirstSnapshot()
+    {
+        var catalog=CombatCatalog!;
+        if(LegacyCombatCatalog==null)return CombatProgress.New(catalog);
+        var import=CombatGrowthImporter.RunOnce(CombatSaveDirectory,SaveDirectory,LegacyCombatCatalog,catalog);
+        ApplyGrowthImportNotice(import);
+        return import.Outcome==GrowthImportOutcome.Imported&&import.Growth!=null?import.Growth:CombatProgress.New(catalog);
+    }
+    public string? EnsurePracticeSnapshot()
+    {
+        if(HasActiveSession)return null;
+        if(Navigation==null||CombatCatalog==null)return ContentError.Length>0?ContentError:"战斗配置不可用。";
+        var current=Saves.Load();
+        if(current.Status==LoadStatus.Loaded)
+        {
+            if(!Restore(current.Snapshot!).Success)return "存档内容无效，原档保留。";
+            return null;
+        }
+        if(current.Status!=LoadStatus.NotFound)return current.Message;
+        var previous=ProbeResume(false);
+        if(previous.Source!=VersionedResumeSource.Missing)return "主菜单先复制升级旧进度，再进入独立练习。";
+        Snapshot=SaveV6Codec.CreateNew(Options,Navigation,NewGrowthForFirstSnapshot());
+        activeSeconds.Clear();PendingRestore=null;Flow=FlowState.Field;ResetCalendar();EndHotelPreview();SaveMessage="";HasActiveSession=true;
+        return null;
     }
     // Autoload outlives detached scene candidates and retains notifications they cannot receive.
     public bool ApplicationFocused {get;private set;}=true;
@@ -123,29 +181,31 @@ public partial class GameSession : Node
         Catalog=result.Catalog; ContentError=string.Join("\n",result.Errors);
         var args=OS.GetCmdlineUserArgs();var supplied=args.FirstOrDefault(a=>a.StartsWith("--test-save-root="))?.Split('=',2)[1];
         var testing=args.Any(a=>a.StartsWith("--suite="));
-        var location=testing?"res://test-output/integration/"+Guid.NewGuid():"user://saves/vs01-explore-v5";
+        var location=testing?"res://test-output/integration/"+Guid.NewGuid():"user://saves/vs01-explore-v6";
         if(supplied!=null&&supplied.StartsWith("res://test-output/")&&!supplied.Contains(".."))location=supplied;
-        SaveDirectory=ProjectSettings.GlobalizePath(testing?location+"/v5":location);
+        SaveDirectory=ProjectSettings.GlobalizePath(testing?location+"/v6":location);
+        V5Directory=ProjectSettings.GlobalizePath(testing?location+"/v5":"user://saves/vs01-explore-v5");
         V4Directory=ProjectSettings.GlobalizePath(testing?location+"/v4":"user://saves/vs01-explore-v4");
         V3Directory=ProjectSettings.GlobalizePath(testing?location+"/v3":"user://saves/vs01-explore-v3");
         V2Directory=ProjectSettings.GlobalizePath(testing?location+"/v2":"user://saves/vs01-explore-v2");
         LegacyDirectory=ProjectSettings.GlobalizePath(testing?location+"/v1":"user://saves/vs01");
-        ISaveCodec codec;
-        try{Navigation=NavigationSceneReader.LoadCatalog();FrozenV3Navigation=NavigationCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/compat/navigation-v3.json"));FrozenV2Navigation=NavigationCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/compat/navigation-v2.json"));codec=new SaveV5Codec(Navigation);}
+        CombatSaveDirectory=ProjectSettings.GlobalizePath(testing?location+"/combat-v1":"user://saves/combat-v1");
+        try{Navigation=NavigationSceneReader.LoadCatalog();FrozenV3Navigation=NavigationCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/compat/navigation-v3.json"));FrozenV2Navigation=NavigationCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/vs01/compat/navigation-v2.json"));}
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or System.IO.IOException)
-        {ContentError+="\n导航加载失败："+ex.Message;Catalog=null;codec=new UnavailableSaveCodec();}
-        Saves=new(SaveDirectory,"auto",codec);ManualSaves=new(SaveDirectory,"manual",codec);
-        InitializePreferences();Snapshot=Navigation!=null?SaveV5Codec.CreateNew(Options,Navigation):new(){SchemaVersion=5,ContentVersion="vs01-0.5",PlayerPosition=new(320,460),Settings=Options,Bouts=Array.Empty<StoryBout>()};
-        Recorder=new(System.IO.Path.Combine(SaveDirectory,"behavior"),Options.RecordEventsEnabled);
-        Telemetry=new(System.IO.Path.Combine(SaveDirectory,"telemetry"),Options.RecordEventsEnabled);
+        {ContentError+="\n导航加载失败："+ex.Message;Catalog=null;}
         try
         {
-            var catalog=GeXingzhou.Domain.CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
-            CombatCatalog=catalog;
-            CombatSaveDirectory=ProjectSettings.GlobalizePath(testing?location+"/combat-v1":"user://saves/combat-v1");
-            CombatSaves=new(CombatSaveDirectory,catalog);
+            CombatCatalog=GeXingzhou.Domain.CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
+            LegacyCombatCatalog=GeXingzhou.Domain.CombatCatalog.ParseAny(Godot.FileAccess.GetFileAsString("res://content/combat/compat/combat-0.1.json"));
         }
-        catch(ArgumentException ex){ContentError+="\n战斗配置加载失败："+ex.Message;}
+        catch(ArgumentException ex){ContentError+="\n战斗配置加载失败："+ex.Message;CombatCatalog=null;LegacyCombatCatalog=null;}
+        ISaveCodec codec=Navigation!=null&&CombatCatalog!=null?new SaveV6Codec(Navigation,CombatCatalog):new UnavailableSaveCodec();
+        Saves=new(SaveDirectory,"auto",codec);ManualSaves=new(SaveDirectory,"manual",codec);
+        InitializePreferences();
+        Snapshot=Navigation!=null&&CombatCatalog!=null?SaveV6Codec.CreateNew(Options,Navigation,CombatProgress.New(CombatCatalog)):
+            new(){SchemaVersion=6,ContentVersion="vs01-0.6",PlayerPosition=new(320,460),Settings=Options,Bouts=Array.Empty<StoryBout>()};
+        Recorder=new(System.IO.Path.Combine(SaveDirectory,"behavior"),Options.RecordEventsEnabled);
+        Telemetry=new(System.IO.Path.Combine(SaveDirectory,"telemetry"),Options.RecordEventsEnabled);
         try
         {
             Calendar=CalendarCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/calendar/calendar.json"));
@@ -164,7 +224,7 @@ public partial class GameSession : Node
         Preferences=new(directory);Options=Preferences.Load();EventWarning=Preferences.Message;
         if(Preferences.IsMissing)
         {
-            foreach(var oldRoot in new[]{V4Directory,V3Directory,V2Directory,LegacyDirectory}){
+            foreach(var oldRoot in new[]{V5Directory,V4Directory,V3Directory,V2Directory,LegacyDirectory}){
                 var old=new SettingsRepository(System.IO.Path.Combine(oldRoot,"preferences"));var oldOptions=old.Load();
                 if(old.IsMissing)continue;
                 if(old.HasValidFile){Options=oldOptions;var copied=Preferences.Save(Options);if(!copied.Success)EventWarning=copied.Message;}
@@ -179,12 +239,16 @@ public partial class GameSession : Node
         public string? Validate(WorldSnapshot snapshot)=>"导航数据不可用，未保存；原档保留。";
         public LoadResult Read(string json)=>new(LoadStatus.Corrupt,null,"导航数据不可用，原档保留。");
     }
-    public void NewGame(){Snapshot=SaveV5Codec.CreateNew(Options,Navigation);activeSeconds.Clear();PendingRestore=null;Flow=FlowState.Field;ResetCalendar();EndHotelPreview();SaveMessage="";}
+    public void NewGame()
+    {
+        Snapshot=SaveV6Codec.CreateNew(Options,Navigation,NewGrowthForFirstSnapshot());
+        activeSeconds.Clear();PendingRestore=null;Flow=FlowState.Field;ResetCalendar();EndHotelPreview();SaveMessage="";HasActiveSession=true;
+    }
     public RestoreResult Restore(WorldSnapshot snapshot)
     {
         var error=Saves.ValidateSnapshot(snapshot);if(error!=null)return new(false,error);
         Snapshot=ResumePolicy.Normalize(snapshot) with {Settings=Options};activeSeconds.Clear();foreach(var time in Snapshot.SceneActiveMilliseconds)activeSeconds[time.Key]=time.Value/1000.0;
-        Flow=Snapshot.SceneId=="memory_soup_table"?FlowState.Memory:FlowState.Field;PendingRestore=null;ResetCalendar();EndHotelPreview();return new(true);
+        Flow=Snapshot.SceneId=="memory_soup_table"?FlowState.Memory:FlowState.Field;PendingRestore=null;ResetCalendar();EndHotelPreview();HasActiveSession=true;return new(true);
     }
     public CalendarPreview PreviewCalendarAction(string actionId)
     {
@@ -284,15 +348,12 @@ public partial class GameSession : Node
     public const string GrowthAlreadyCredited="这一关的成长已经记过了。";
     public (bool Credited,string Message) CreditGrowth(string waveId)
     {
-        if(CombatSaves==null||CombatCatalog==null)return (false,"战斗配置不可用，这次不计成长。");
-        var catalog=CombatCatalog;var saves=CombatSaves;
-        var loaded=saves.Load();
-        if(loaded.Status is not (LoadStatus.Loaded or LoadStatus.NotFound))return (false,loaded.Message);
-        var current=loaded.Progress??CombatProgress.New(catalog);
+        if(CombatCatalog==null)return (false,"战斗配置不可用，这次不计成长。");
+        var catalog=CombatCatalog;var current=CurrentCombatProgress();
         if(!current.CanEnter(waveId,catalog))return (false,"独立练习还没打到这一关，这次只记故事战绩。");
         if(current.Completed.Contains(waveId))return (false,GrowthAlreadyCredited);
-        var saved=saves.Save(current.Reward(waveId,catalog));
-        return saved.Success?(true,"独立练习的成长也记了一笔。"):(false,saved.Message);
+        var saved=SaveCombatGrowth(current.Reward(waveId,catalog));
+        return saved.Success?(true,"成长已记入存档。"):(false,saved.Message);
     }
     public void MarkFirstCommunityObservation()
     {

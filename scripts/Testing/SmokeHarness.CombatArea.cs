@@ -20,8 +20,8 @@ public partial class SmokeHarness
         Require(root.StartsWith("res://test-output/", StringComparison.Ordinal) && !root.Contains(".."), "Unsafe area fixture save root");
         var catalog = CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
         var progress = catalog.Waves.Take(3).Aggregate(CombatProgress.New(catalog), (p, wave) => p.Reward(wave.Id, catalog));
-        var repository = new CombatRepository(ProjectSettings.GlobalizePath(root + "/combat-v1"), catalog);
-        Require(repository.Save(progress).Success, "Could not seed fourth-wave progress");
+        Require(session.EnsurePracticeSnapshot() == null, "Practice snapshot fixture failed");
+        Require(session.SaveCombatGrowth(progress).Success, "Could not seed fourth-wave progress");
 
         var demo = GD.Load<PackedScene>("res://scenes/combat/CombatDemo.tscn").Instantiate<CombatDemo>();
         AddChild(demo);
@@ -179,7 +179,7 @@ public partial class SmokeHarness
                 Require(statistics.GetLineCount() == statistics.GetVisibleLineCount(), "Q statistics were clipped");
                 await Capture("area-result");
                 demo.GetNode<Button>(panel + "Export").EmitSignal(Button.SignalName.Pressed);
-                var export = System.IO.Directory.GetFiles(ProjectSettings.GlobalizePath(root + "/combat-v1/exports"), "combat-*.json").Single();
+                var export = System.IO.Directory.GetFiles(ProjectSettings.GlobalizePath(root + "/v6/exports"), "combat-*.json").Single();
                 using var json = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(export));
                 var totals = json.RootElement.GetProperty("statistics");
                 Require(totals.GetProperty("AreaDoubleHits").GetInt32() == 1 &&
@@ -320,7 +320,7 @@ public partial class SmokeHarness
 
         demo.Free();
         await Frames(3);
-        Require(repository.Save(progress.Reward("b2", catalog)).Success, "Could not seed fifth-wave progress");
+        Require(session.SaveCombatGrowth(progress.Reward("b2", catalog)).Success, "Could not seed fifth-wave progress");
         demo = GD.Load<PackedScene>("res://scenes/combat/CombatDemo.tscn").Instantiate<CombatDemo>();
         AddChild(demo);
         await Frames(3);
@@ -459,7 +459,7 @@ public partial class SmokeHarness
             fifthStats.GetLineCount() == fifthStats.GetVisibleLineCount(), "Three-hit result is missing or clipped");
         await Capture("wave5-sweep-result");
         demo.GetNode<Button>("Result/Panel/Scroll/Content/Export").EmitSignal(Button.SignalName.Pressed);
-        var reports = System.IO.Directory.GetFiles(ProjectSettings.GlobalizePath(root + "/combat-v1/exports"), "combat-*.json");
+        var reports = System.IO.Directory.GetFiles(ProjectSettings.GlobalizePath(root + "/v6/exports"), "combat-*.json");
         var fifthExport = reports.Select(path => System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(System.IO.File.ReadAllText(path)))
             .Single(report => report.GetProperty("wave").GetString() == "c1").GetProperty("statistics");
         Require(fifthExport.GetProperty("AreaHits").GetInt32() == 3 &&

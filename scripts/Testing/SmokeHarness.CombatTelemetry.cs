@@ -104,8 +104,7 @@ public partial class SmokeHarness
             foreach (var wave in catalog.Waves) completed = completed.Reward(wave.Id, catalog);
             demo.Free();
             await Frames(3);
-            var combatRepository = new CombatRepository(session.CombatSaveDirectory, catalog);
-            Require(combatRepository.PreserveForNewGame().Success && combatRepository.Save(completed).Success, "Challenge telemetry fixture save failed");
+            Require(session.SaveCombatGrowth(completed).Success, "Challenge telemetry fixture save failed");
             demo = scene.Instantiate<CombatDemo>();
             AddChild(demo);
             await Frames(4);
@@ -155,6 +154,7 @@ public partial class SmokeHarness
             await Frames(3);
 
             session.NewGame();
+            Require(session.SaveCombatGrowth(completed).Success, "Telemetry story growth fixture failed");
             session.AdvanceClock(65);
             Require(session.TryDispatch(new("invitation.meeting_complete", "meeting", "invitation-1")).Applied, "Telemetry story fixture could not start");
             var main = GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate<MainView>();

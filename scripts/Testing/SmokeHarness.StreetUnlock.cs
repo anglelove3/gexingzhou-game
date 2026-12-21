@@ -14,10 +14,8 @@ public partial class SmokeHarness
         }).Success, "Could not initialize a completed story");
         Require(session.SaveCheckpoint().Success, "Could not seed the completed street checkpoint");
         var catalog = CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
-        var combatDirectory = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(session.SaveDirectory)!, "combat-v1");
-        Require(new CombatRepository(combatDirectory, catalog).Save(CombatProgress.New(catalog)).Success,
-            "Could not seed an empty independent practice progress");
-        var combatPath = System.IO.Path.Combine(combatDirectory, "save.json");
+        Require(session.SaveCombatGrowth(CombatProgress.New(catalog)).Success, "Could not seed an empty shared growth");
+        var growthBefore = session.CurrentCombatProgress();
         var main = GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate<MainView>();
         AddChild(main);
         await Frames(4);
@@ -71,11 +69,10 @@ public partial class SmokeHarness
         Require(session.Snapshot.Bouts!.Count == 2 && session.Saves.Load().Snapshot!.Bouts!.Count == 2, "Unlock bouts must be persisted");
 
         await DuelAt("street-duel-guard", 1010, StoryOpponents.Guard, "b1", "钟不动", 900, 1120);
-        var guardBytes = System.IO.File.ReadAllBytes(combatPath);
         await DuelAt("street-duel-roamer", 300, StoryOpponents.Roamer, "b2", "泥鳅", 120, 340);
         await DuelAt("street-duel-leader", 1360, StoryOpponents.Leader, "c2", "周哥", 1240, 1460);
-        Require(guardBytes.SequenceEqual(System.IO.File.ReadAllBytes(combatPath)),
-            "Escaping without a win must not touch the practice save");
+        Require(session.CurrentCombatProgress() == growthBefore,
+            "Escaping without a win must not change shared combat growth");
 
         var unlockedBout = session.Snapshot.Bouts!.Count;
         await Frames(20);
@@ -95,7 +92,7 @@ public partial class SmokeHarness
         await Finish(main);
         Require(session.Snapshot.Bouts!.Count == unlockedBout + 1 && !session.Snapshot.Bouts!.Last().GrowthCredited,
             "A locked wave win must not be credited");
-        Require(guardBytes.SequenceEqual(System.IO.File.ReadAllBytes(combatPath)), "A locked wave win must not rewrite the practice save");
+        Require(session.CurrentCombatProgress() == growthBefore, "A locked wave win must not change shared combat growth");
 
         main = await Restart(main);
         Require(main.World.GetTarget("street-duel-leader") is { IsActive: true } && main.GetNodeOrNull<CombatDemo>("StreetDuel") == null,

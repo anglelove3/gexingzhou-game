@@ -15,11 +15,10 @@ public partial class SmokeHarness
         }).Success, "Could not initialize a completed story");
         Require(session.SaveCheckpoint().Success && session.SaveManual().Success, "Could not seed isolated story slots");
         var directory = session.SaveDirectory;
-        var combatDirectory = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(directory)!, "combat-v1");
         var catalog = CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
-        Require(new CombatRepository(combatDirectory, catalog).Save(CombatProgress.New(catalog).Reward("a1", catalog)).Success,
-            "Could not seed independent combat progress");
-        var before = System.IO.Directory.GetFiles(directory, "*.json").Concat(System.IO.Directory.GetFiles(combatDirectory, "*.json"))
+        Require(session.SaveCombatGrowth(CombatProgress.New(catalog).Reward("a1", catalog)).Success, "Could not seed shared combat growth");
+        var growthBefore = session.CurrentCombatProgress();
+        var before = System.IO.Directory.GetFiles(directory, "*.json")
             .ToDictionary(path => path, System.IO.File.ReadAllBytes);
         var main = GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate<MainView>();
         AddChild(main);
@@ -252,9 +251,10 @@ public partial class SmokeHarness
         var autoSave = System.IO.Directory.GetFiles(directory, "save.json").Single();
         var manualSave = System.IO.Directory.GetFiles(directory, "manual.json").Single();
         foreach (var entry in before)
-            if (entry.Key != autoSave && entry.Key != manualSave)
+            if (entry.Key != autoSave && entry.Key != manualSave && !entry.Key.EndsWith(".bak.json", StringComparison.Ordinal))
                 Require(System.IO.File.Exists(entry.Key) && entry.Value.SequenceEqual(System.IO.File.ReadAllBytes(entry.Key)),
                     "Evening changed an existing story save: " + entry.Key);
+        Require(session.CurrentCombatProgress() == growthBefore, "Evening changed shared combat growth");
         var bouts = session.Snapshot.Bouts!;
         Require(bouts.Count == 6 && bouts.Skip(1).All(b => b.Mode == "evening_duel"), "Evening must record five evening duels");
         Require(bouts.All(b => b.WaveId == StoryOpponents.WaveId(b.OpponentId) && b.WeaponId is "wraps" or "gloves" or "stick"),

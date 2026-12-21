@@ -18,11 +18,8 @@ public partial class SmokeHarness
         await Frames(3);
         Require(session.SaveCheckpoint().Success, "Could not seed the original street checkpoint");
         var catalog = CombatCatalog.Parse(Godot.FileAccess.GetFileAsString("res://content/combat/combat.json"));
-        var combatDirectory = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(session.SaveDirectory)!, "combat-v1");
-        var combatSaves = new CombatRepository(combatDirectory, catalog);
-        Require(combatSaves.Save(CombatProgress.New(catalog).Reward("a1", catalog)).Success, "Could not seed independent combat growth");
-        var combatSave = System.IO.Path.Combine(combatDirectory, "save.json");
-        var combatBefore = System.IO.File.ReadAllBytes(combatSave);
+        Require(session.SaveCombatGrowth(CombatProgress.New(catalog).Reward("a1", catalog)).Success, "Could not seed shared combat growth");
+        var growthBefore = session.CurrentCombatProgress();
         var hey = main.World.GetTarget("hey")!;
         Require(hey.TryInteract(session), "Could not open the original delivery");
         await Finish(main);
@@ -92,7 +89,7 @@ public partial class SmokeHarness
             bouts[2].Result == CombatResult.Lost && bouts[3].Result == CombatResult.Running, "Story spar results wrong");
         Require(bouts.All(b => b.Hits >= 0 && b.Attacks >= 0 && b.Seconds >= 0 && b.Health >= 0), "Story spar bout numbers out of range");
         Require(session.Saves.Load().Snapshot!.Bouts!.Count == 4, "Story checkpoint must persist the bouts");
-        Require(System.IO.File.ReadAllBytes(combatSave).SequenceEqual(combatBefore), "Story spar changed independent combat save bytes");
+        Require(session.CurrentCombatProgress() == growthBefore, "Story spar changed shared combat growth");
         Require(session.Saves.Load().Snapshot is { Stage: SliceStage.CandyHeyDelivered, SceneId: "convenience_street" },
             "The story checkpoint must remain safe after returning");
         main = await Restart(main);

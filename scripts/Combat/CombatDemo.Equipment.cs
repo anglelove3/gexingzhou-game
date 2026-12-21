@@ -7,7 +7,7 @@ public partial class CombatDemo
     public bool TryEquip(string id)
     {
         if (Screen != "prepare" || challenge != null || blockedSave || !Progress.Owned.Contains(id)) return false;
-        var candidate = Progress.Equip(id, Catalog); var saved = repository.Save(candidate);
+        var candidate = Progress.Equip(id, Catalog); var saved = gameSession.SaveCombatGrowth(candidate);
         if (saved.Success) { Progress = candidate; UpdatePreparation(); }
         Message(saved.Message); return saved.Success;
     }
@@ -33,7 +33,6 @@ public partial class CombatDemo
         }
         GetNode<Button>(PrepActions + "Start").Disabled = blockedSave;
         GetNode<Button>(PrepActions + "Challenge").Disabled = blockedSave || !Progress.CompletedRun;
-        GetNode<Button>(PrepActions + "Recover").Visible = repository.LoadBackup().Status == LoadStatus.Loaded && blockedSave;
         GetNode<Label>(Prep + "Preview").Text = "选择装备查看属性变化，按Enter或点击穿戴。";
         var moves = new[] { "light1", "light2", "light3" }.Select(id => Catalog.EquippedMove(id, stats)).ToArray();
         var defense = Catalog.Enemies.First(e => e.Id == Catalog.Wave(selectedWave).Enemies[0]).Defense;

@@ -98,6 +98,7 @@ public partial class MainView : Control
             display.Configure(World);
             heardVoice=s.Snapshot.InvitationState.VoiceReceived;heardRing=s.Snapshot.InvitationState.PhoneRinging;Audio.SetScene(s.Snapshot.SceneId);
             if(s.Snapshot.Evening is {} eveningState)RestoreEvening(eveningState);
+            if(s.TakeGrowthImportNotice() is {Length:>0} growthNotice)ShowNonBlockingNotice("成长",growthNotice);
             if(s.Snapshot.Stage==SliceStage.SliceComplete&&s.Snapshot.Evening==null)SliceEnd.ShowCompleted();
         }
         catch(InvalidOperationException ex){SceneBindings.ReportFailure(this,ex.Message);}
@@ -338,7 +339,6 @@ public partial class MainView : Control
         else if (showDialogue && spar.Name == "EveningDuel") FinishEveningFight(spar);
         else if (showDialogue) ShowDialogue(spar.Name == "StreetDuel" ? spar.StreetDuelFeedback(streetDuelOpponent) : "hey.spar.end");
         else ShowNonBlockingNotice("对练", "对练暂时进不去，可以接着在街上走走。");
-        if (spar.ProgressWarning.Length > 0) ShowNonBlockingNotice("对练", spar.ProgressWarning);
     }
     private void OpenSoupMeeting()
     {

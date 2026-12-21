@@ -7,8 +7,6 @@ public partial class CombatDemo : Control
     public CombatProgress Progress { get; private set; } = null!;
     public CombatMatch? Match { get; private set; }
     public string Screen { get; private set; } = "prepare";
-    public string ProgressWarning { get; private set; } = "";
-    private CombatRepository repository = null!;
     private CombatArena arena = null!;
     private AudioDirector audio = null!;
     private SettingsController settings = null!;
@@ -144,13 +142,17 @@ public partial class CombatDemo : Control
                 StartStorySpar(gameSession, gameSession.Options.ReducedMotion);
                 return;
             }
-            saveDirectory = gameSession.CombatSaveDirectory;
-            repository = gameSession.CombatSaves ?? throw new InvalidOperationException("战斗配置不可用。");
+            saveDirectory = gameSession.SaveDirectory;
             BindUi(); BindChallengeUi();
-            var loaded = repository.Load();
-            blockedSave = loaded.Status != LoadStatus.Loaded && (loaded.Status != LoadStatus.NotFound || repository.LoadBackup().Status != LoadStatus.NotFound);
-            Progress = loaded.Progress ?? CombatProgress.New(Catalog); selectedWave = Progress.LastWave;
-            audio.SetScene("combat"); ShowPreparation(); Message(loaded.Message);
+            var blocked = gameSession.EnsurePracticeSnapshot();
+            audio.SetScene("combat");
+            if (blocked != null)
+            {
+                blockedSave = true; Progress = CombatProgress.New(Catalog); selectedWave = Progress.LastWave;
+                ShowPreparation(); Message(blocked); return;
+            }
+            blockedSave = false; Progress = gameSession.CurrentCombatProgress(); selectedWave = Progress.LastWave;
+            ShowPreparation(); Message(gameSession.TakeGrowthImportNotice());
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.IO.IOException)
         { SceneBindings.ReportFailure(this, ex.Message); }
@@ -159,7 +161,6 @@ public partial class CombatDemo : Control
     private void StartStorySpar(GameSession session, bool reducedMotion)
     {
         Progress = session.LoadCombatProgress() ?? CombatProgress.New(Catalog);
-        ProgressWarning = session.CombatProgressWarning;
         attemptProgress = Progress;
         Match = streetPair ? CombatMatch.CreateStreetPair(Catalog, streetDuelBounds!.Value, Progress, difficultyId: CurrentDifficulty) :
             eveningFight is { } fight ? CombatMatch.CreateEvening(Catalog, fight, Progress, streetDuelBounds, CurrentDifficulty) :
@@ -250,12 +251,6 @@ public partial class CombatDemo : Control
         GetNode<Label>("Hud/Wave").AddThemeColorOverride("font_outline_color", new Color(.04f, .05f, .03f, .9f));
         GetNode<Button>(PrepActions + "Start").Pressed += () => StartWave();
         GetNode<Button>(PrepActions + "Menu").Pressed += ReturnToMenu;
-        GetNode<Button>(PrepActions + "Recover").Pressed += () =>
-        {
-            var saved = repository.RecoverBackup();
-            if (saved.Success) { Progress = repository.Load().Progress!; blockedSave = false; selectedWave = Progress.LastWave; ShowPreparation(); }
-            Message(saved.Message);
-        };
         GetNode<Button>(PrepActions + "Reset").Pressed += () => choices.Open("保留当前战斗进度副本，并重新开始练习？", new (string, Action)[]
         { ("保留副本并开始", ResetProgress), ("返回", () => { }) });
         var wave = GetNode<OptionButton>(Prep + "Wave");
@@ -285,9 +280,10 @@ public partial class CombatDemo : Control
     {
         if (challenge != null) return false;
         if (blockedSave || pendingReward != null || !Progress.CanEnter(selectedWave, Catalog)) return false;
-        var saved = repository.Save(Progress with { LastWave = selectedWave });
+        var candidate = Progress with { LastWave = selectedWave };
+        var saved = gameSession.SaveCombatGrowth(candidate);
         if (!saved.Success) { Message(saved.Message); return false; }
-        Progress = Progress with { LastWave = selectedWave }; attemptProgress = Progress;
+        Progress = candidate; attemptProgress = Progress;
         Match = new(Catalog, Progress, selectedWave, difficultyId: CurrentDifficulty); arena.Match = Match;
         ChangeScreen("fight"); return true;
     }
@@ -323,7 +319,7 @@ public partial class CombatDemo : Control
         var controls = new List<Control> { GetNode<OptionButton>(Prep + "Wave") };
         controls.AddRange(Catalog.Items.Where(i => Progress.Owned.Contains(i.Id)).Select(i => GetNode<Control>(Prep + "Equipment/" + i.Id)));
         controls.Add(GetNode<CheckButton>(Prep + "TheoryToggle"));
-        controls.AddRange(new[] { "Start", "Recover", "Reset", "Menu", "Challenge", "History" }.Select(id => GetNode<Control>(PrepActions + id)).Where(c => c.Visible && !((Button)c).Disabled));
+        controls.AddRange(new[] { "Start", "Reset", "Menu", "Challenge", "History" }.Select(id => GetNode<Control>(PrepActions + id)).Where(c => c.Visible && !((Button)c).Disabled));
         SceneBindings.BindFocusLoop(controls); controls[0].GrabFocus();
     }
 
@@ -350,12 +346,8 @@ public partial class CombatDemo : Control
 
     private void ResetProgress()
     {
-        var saved = repository.PreserveForNewGame();
-        if (saved.Success)
-        {
-            var fresh = CombatProgress.New(Catalog); saved = repository.Save(fresh);
-            if (saved.Success) { Progress = fresh; blockedSave = false; selectedWave = fresh.LastWave; ReturnToPreparation(); }
-        }
+        var saved = gameSession.ResetPracticeGrowth();
+        if (saved.Success) { Progress = gameSession.CurrentCombatProgress(); blockedSave = false; selectedWave = Progress.LastWave; ReturnToPreparation(); }
         Message(saved.Message);
     }
 
@@ -374,27 +366,7 @@ public partial class CombatDemo : Control
     {
         if (pendingReward == null) return true;
         var candidate = pendingReward;
-        var saved = repository.Save(candidate);
-        if (!saved.Success)
-        {
-            var latest = repository.Load();
-            if (latest.Progress is { } restarted && restarted.RunId != candidate.RunId)
-            {
-                saved = repository.PreserveAttempt(candidate);
-                if (saved.Success)
-                {
-                    candidate = restarted;
-                    saved = new(true, "另一窗口已重开或恢复练习，已保留本次进度副本并读取当前周目。");
-                    GetNode<Label>(ResultPath + "Reward").Text = "练习周目已更新\n本次旧周目进度已另存副本，当前周目已保留。";
-                }
-            }
-            else if (latest.Progress is { } current && current.Experience >= candidate.Experience &&
-                candidate.Completed.All(current.Completed.Contains))
-            {
-                candidate = current; saved = new(true, "已同步另一窗口保存的进度，本波奖励已包含。");
-                GetNode<Label>(ResultPath + "Reward").Text = $"进度已同步 · Lv.{Catalog.Level(current.Experience)}\n本波奖励包含在已保存的进度中。";
-            }
-        }
+        var saved = gameSession.SaveCombatGrowth(candidate);
         if (saved.Success) { Progress = candidate; pendingReward = null; }
         GetNode<Label>(ResultPath + "Message").Text = saved.Message;
         GetNode<Button>(ResultPath + "Continue").Text = saved.Success ? "继续准备" : "重试保存并继续";

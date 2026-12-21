@@ -16,12 +16,13 @@ public partial class BootMenu : Control
             var message=SceneBindings.Require<Label>(this,"MenuScroll/Menu/Message");
             var preferences=SceneBindings.Require<SettingsController>(this,"Settings");
             var choices=SceneBindings.Require<ChoiceController>(this,"Choices");
-            var s=GetNode<GameSession>("/root/GameSession");Theme=s.CreateUiTheme();Audio.SetScene("boot");
+            var s=GetNode<GameSession>("/root/GameSession");s.EnterMainMenu();Theme=s.CreateUiTheme();Audio.SetScene("boot");
             void Continue(WorldSnapshot snapshot){s.PendingRestore=snapshot;GetTree().ChangeSceneToPacked(gameplayScene);}
+            string VersionLabel(VersionedResumeSource source)=>source switch{VersionedResumeSource.V5=>"v5",VersionedResumeSource.V4=>"v4",VersionedResumeSource.V3=>"v3",VersionedResumeSource.V2=>"v2",_=>"v1"};
             void Upgrade(bool manual,bool backup)
             {
-                var source=s.ProbeResume(manual,backup).Source;var version=source switch{VersionedResumeSource.V4=>"v4",VersionedResumeSource.V3=>"v3",VersionedResumeSource.V2=>"v2",_=>"v1"};
-                choices.Open("将"+version+"进度复制到便利店街四向探索v5？旧文件只读保留，站位会适配新场景。",new (string,Action)[]{
+                var source=s.ProbeResume(manual,backup).Source;var version=VersionLabel(source);
+                choices.Open("将"+version+"进度复制到探索与战斗成长v6？旧文件只读保留，独立练习成长会并入副本。",new (string,Action)[]{
                     ("复制并继续",()=>{var loaded=s.TryUpgradePrevious(manual,backup);message.Text=loaded.Message;if(loaded.Status==LoadStatus.Loaded)Continue(loaded.Snapshot!);}),
                     ("返回",()=>{})});
             }
@@ -31,16 +32,16 @@ public partial class BootMenu : Control
                 var upgrade=SceneBindings.Require<Button>(this,"MenuScroll/Menu/"+(manual?"LegacyManualUpgradeButton":"LegacyAutoUpgradeButton"));
                 var recovery=SceneBindings.Require<Button>(this,"MenuScroll/Menu/"+(manual?"ManualRecoveryButton":"RecoveryButton"));
                 var offer=s.ProbeResume(manual);var backup=s.ProbeResume(manual,true);var slot=manual?"手动":"自动";
-                resume.Disabled=offer.Source!=VersionedResumeSource.Current;resume.Visible=offer.Source is not (VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4);
+                resume.Disabled=offer.Source!=VersionedResumeSource.Current;resume.Visible=offer.Source is not (VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4 or VersionedResumeSource.V5);
                 resume.Text=resume.Disabled?"继续（暂无有效"+slot+"档）":"继续"+slot+"存档";
                 resume.Pressed+=()=>{var fresh=s.ProbeResume(manual);if(fresh.Source==VersionedResumeSource.Current)Continue(fresh.Result.Snapshot!);else message.Text=fresh.Result.Message;};
-                upgrade.Visible=offer.Source is VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4;upgrade.Text="复制"+(offer.Source switch{VersionedResumeSource.V4=>"v4",VersionedResumeSource.V3=>"v3",VersionedResumeSource.V2=>"v2",_=>"v1"})+slot+"进度并继续";upgrade.Pressed+=()=>Upgrade(manual,false);
+                upgrade.Visible=offer.Source is VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4 or VersionedResumeSource.V5;upgrade.Text="复制"+VersionLabel(offer.Source)+slot+"进度并继续";upgrade.Pressed+=()=>Upgrade(manual,false);
                 recovery.Visible=(offer.Source is VersionedResumeSource.Blocked or VersionedResumeSource.Missing)&&backup.Result.Status==LoadStatus.Loaded;
                 recovery.Disabled=backup.Result.Status!=LoadStatus.Loaded;
-                recovery.Text=backup.Source is VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4?"复制旧"+slot+"档备份并继续":"保留原"+slot+"档副本，恢复备份";
+                recovery.Text=backup.Source is VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4 or VersionedResumeSource.V5?"复制旧"+slot+"档备份并继续":"保留原"+slot+"档副本，恢复备份";
                 recovery.Pressed+=()=>{
                     var fresh=s.ProbeResume(manual,true);
-                    if(fresh.Source is VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4){Upgrade(manual,true);return;}
+                    if(fresh.Source is VersionedResumeSource.Legacy or VersionedResumeSource.V2 or VersionedResumeSource.V3 or VersionedResumeSource.V4 or VersionedResumeSource.V5){Upgrade(manual,true);return;}
                     if(fresh.Source!=VersionedResumeSource.Current){message.Text=fresh.Result.Message;return;}
                     var repository=manual?s.ManualSaves:s.Saves;var preserved=repository.PreserveForNewGame();
                     if(!preserved.Success){message.Text=preserved.Message;return;}
@@ -62,7 +63,11 @@ public partial class BootMenu : Control
                     choices.Open("开始新游戏？当前版本两槽会先保留副本，旧版文件不会改动。",new (string,Action)[]{("保留副本并开始",BeginNew),("返回",()=>{})});else BeginNew();
             };
             settings.Pressed+=preferences.Open;quit.Pressed+=s.RequestQuit;
-            SceneBindings.Require<Button>(this,"MenuScroll/Menu/CombatButton").Pressed+=()=>GetTree().ChangeSceneToFile("res://scenes/combat/CombatDemo.tscn");
+            SceneBindings.Require<Button>(this,"MenuScroll/Menu/CombatButton").Pressed+=()=>{
+                var blocked=s.EnsurePracticeSnapshot();
+                if(blocked!=null){message.Text=blocked;return;}
+                GetTree().ChangeSceneToFile("res://scenes/combat/CombatDemo.tscn");
+            };
             if(s.ContentError.Length>0||s.Catalog==null)
             {
                 foreach(var b in GetNode("MenuScroll/Menu").GetChildren().OfType<Button>())if(b!=settings&&b!=quit)b.Disabled=true;

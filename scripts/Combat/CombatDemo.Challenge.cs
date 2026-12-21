@@ -101,9 +101,7 @@ public partial class CombatDemo
             return false;
         }
         challenge = null; challengeSavePending = false;
-        var loaded = repository.Load();
-        blockedSave = loaded.Status != LoadStatus.Loaded && (loaded.Status != LoadStatus.NotFound || repository.LoadBackup().Status != LoadStatus.NotFound);
-        Progress = loaded.Progress ?? CombatProgress.New(Catalog); selectedWave = Progress.LastWave;
+        Progress = gameSession.CurrentCombatProgress(); selectedWave = Progress.LastWave; blockedSave = false;
         return true;
     }
 
@@ -125,19 +123,26 @@ public partial class CombatDemo
     private void ShowChallengeHistory()
     {
         var history = challengeRepository.LoadHistory();
-        var compatible = history.Records.Where(r => r.ConfigHash == Catalog.ConfigHash &&
+        var legacyHistory = new CombatChallengeRepository(System.IO.Path.Combine(gameSession.CombatSaveDirectory, "challenges-v1")).LoadHistory();
+        var currentIds = history.Records.Select(r => r.AttemptId).ToHashSet(StringComparer.Ordinal);
+        var legacyIds = legacyHistory.Records.Select(r => r.AttemptId).Where(id => !currentIds.Contains(id)).ToHashSet(StringComparer.Ordinal);
+        var records = history.Records.Concat(legacyHistory.Records.Where(r => legacyIds.Contains(r.AttemptId)))
+            .OrderByDescending(r => r.StartedAt).ToList();
+        var compatible = records.Where(r => r.ConfigHash == Catalog.ConfigHash &&
             r.Progress.Equipment.OrderBy(x => x.Key).SequenceEqual(Progress.Equipment.OrderBy(x => x.Key))).ToArray();
         var best = compatible.Where(r => r.Outcome == ChallengeOutcome.Won).OrderBy(r => r.TotalSeconds).FirstOrDefault();
-        var lines = new List<string> { $"最近 {Math.Min(8, history.Records.Count)} 条，共 {history.Records.Count} 条记录。\n可用滚轮或PgUp/PgDn查看，历史文件持续保留。" };
-        foreach (var record in history.Records.Take(8))
+        var lines = new List<string> { $"最近 {Math.Min(8, records.Count)} 条，共 {records.Count} 条记录。\n可用滚轮或PgUp/PgDn查看，历史文件持续保留。" };
+        foreach (var record in records.Take(8))
         {
             var status = record.Outcome switch { ChallengeOutcome.Won => "完成", ChallengeOutcome.Lost => "失败", ChallengeOutcome.Abandoned => "主动结束", _ => "中断" };
             var frozenCatalog = CombatCatalog.ParseAny(record.ConfigJson);
             var names = record.Progress.Equipment.Values.Select(id => frozenCatalog.Item(id).Name);
-            lines.Add($"{record.StartedAt.ToOffset(TimeSpan.FromHours(8)):MM-dd HH:mm} · {status} {record.CompletedWaves}/{frozenCatalog.Waves.Count} · {record.TotalSeconds:0.0}秒\n{string.Join(" / ", names)} · {record.BalanceVersion}");
+            var tag = legacyIds.Contains(record.AttemptId) ? "（旧版）" : "";
+            lines.Add($"{record.StartedAt.ToOffset(TimeSpan.FromHours(8)):MM-dd HH:mm} · {status}{tag} {record.CompletedWaves}/{frozenCatalog.Waves.Count} · {record.TotalSeconds:0.0}秒\n{string.Join(" / ", names)} · {record.BalanceVersion}");
         }
-        if (history.Records.Count == 0) lines.Add("暂无挑战记录，完成普通练习全部波次后可开始连战。");
-        lines.AddRange(history.Issues.Take(4));
+        if (records.Count == 0) lines.Add("暂无挑战记录，完成普通练习全部波次后可开始连战。");
+        var issues = history.Issues.Concat(legacyHistory.Issues.Select(i => "旧挑战库：" + i)).ToList();
+        lines.AddRange(issues.Take(4));
         historyRecoveryId = null;
         foreach (var issue in history.Issues.Take(4))
         {

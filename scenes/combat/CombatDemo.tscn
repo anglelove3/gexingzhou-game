@@ -394,12 +394,6 @@ custom_minimum_size=Vector2(0,48)
 text="开始这一波"
 
 
-[node name="Recover" type="Button" parent="Prepare/Footer/Content/Actions"]
-layout_mode=2
-custom_minimum_size=Vector2(0,48)
-text="恢复战斗备份"
-
-
 [node name="Reset" type="Button" parent="Prepare/Footer/Content/Actions"]
 layout_mode=2
 custom_minimum_size=Vector2(0,48)

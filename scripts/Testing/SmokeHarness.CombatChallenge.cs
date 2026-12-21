@@ -13,10 +13,11 @@ public partial class SmokeHarness
         var progress = demo.Progress;
         foreach (var wave in demo.Catalog.Waves) progress = progress.Reward(wave.Id, demo.Catalog);
         progress = progress.Equip("stick", demo.Catalog).Equip("padded", demo.Catalog).Equip("steady", demo.Catalog);
-        Require(new CombatRepository(directory, demo.Catalog).Save(progress).Success, "Challenge fixture save failed");
+        var session = GetNode<GameSession>("/root/GameSession");
+        Require(session.SaveCombatGrowth(progress).Success, "Challenge fixture save failed");
         demo.Free(); await Frames(3);
         demo = scene.Instantiate<CombatDemo>(); AddChild(demo); await Frames(4);
-        var session = GetNode<GameSession>("/root/GameSession"); var oldOptions = session.Options;
+        var oldOptions = session.Options;
         if (OS.GetCmdlineUserArgs().Contains("--combat-font=32")) session.SetOptions(oldOptions with { SubtitleSize = 32, ReducedMotion = true }, false);
         await CombatWeaponRuntimeChecks(demo);
         Require(demo.TryEquip("stick"), "Challenge loadout could not be restored");
@@ -90,34 +91,42 @@ public partial class SmokeHarness
             {
                 Require(demo.GetNode<Button>("Result/Panel/Scroll/Content/Retry").Disabled, "Save failure allowed restart");
                 blocked.Dispose();
-                var remote = new CombatRepository(directory, demo.Catalog);
-                Require(remote.PreserveForNewGame().Success && remote.Save(CombatProgress.New(demo.Catalog)).Success, "Concurrent restart fixture failed");
             }
             await Capture("challenge-result-" + wave);
             demo.GetNode<Button>("Result/Panel/Scroll/Content/Continue").EmitSignal(Button.SignalName.Pressed); await Frames(3);
         }
-        Require(demo.Screen == "prepare" && demo.Progress.Experience == 0, "Challenge overwrote or failed to reload new run");
+        Require(demo.Screen == "prepare" && demo.Progress.Experience == 1170 && demo.Progress.CompletedRun &&
+            demo.Progress.Equipment["weapon"] == "stick", "Challenge wrote shared growth or failed to reload");
         var history = new CombatChallengeRepository(System.IO.Path.Combine(directory, "challenges-v1")).LoadHistory();
         Require(history.Records.Count == 3 && history.Records.Count(r => r.Outcome == ChallengeOutcome.Won) == 1, "Challenge history missing");
         Require(history.Records[0].Waves.All(w => w.Statistics.TotalFrames > 0), "Challenge statistics lost on reload");
         await Capture("challenge-history-ready");
+        var legacyCatalog = CombatCatalog.ParseAny(System.IO.File.ReadAllText("content/combat/compat/combat-0.1.json"));
+        var legacyProgress = CombatProgress.New(legacyCatalog);
+        foreach (var wave in legacyCatalog.Waves) legacyProgress = legacyProgress.Reward(wave.Id, legacyCatalog);
+        var legacyHistoryDir = System.IO.Path.Combine(session.CombatSaveDirectory, "challenges-v1");
+        var legacyHistoryRepository = new CombatChallengeRepository(legacyHistoryDir);
+        Require(legacyHistoryRepository.Save(CombatChallenge.Start(legacyCatalog, legacyProgress).Record with { StartedAt = DateTimeOffset.UtcNow.AddMinutes(10) }).Success, "Legacy challenge history seed failed");
+        var legacyHistoryPath = System.IO.Path.Combine(legacyHistoryDir, "attempt-" + legacyHistoryRepository.LoadHistory().Records[0].AttemptId + ".json");
+        var legacyHistoryBytes = System.IO.File.ReadAllBytes(legacyHistoryPath);
         var historyRepository = new CombatChallengeRepository(System.IO.Path.Combine(directory, "challenges-v1"));
         for (int i = 0; i < 6; i++) Require(historyRepository.Save(CombatChallenge.Start(demo.Catalog, history.Records[0].Progress).Record).Success, "Long history fixture failed");
         demo.GetNode<Button>("Prepare/Footer/Content/Actions/History").EmitSignal(Button.SignalName.Pressed); await Frames(3);
         Require(demo.Screen == "history" && demo.GetNode<Control>("Result").Visible, "History did not use scrollable result view");
+        Require(demo.GetNode<Label>("Result/Panel/Scroll/Content/Statistics").Text.Contains("（旧版）"), "Legacy challenge history was not merged into view");
         var historyScroll = demo.GetNode<ScrollContainer>("Result/Panel/Scroll"); historyScroll.ScrollVertical = 0;
         await Capture("challenge-history");
         SetKey(Key.Pagedown, true); SetKey(Key.Pagedown, false); await Frames(2);
         Require(historyScroll.ScrollVertical > 0, "History PageDown did not scroll long records");
         demo.GetNode<Button>("Result/Panel/Scroll/Content/Continue").EmitSignal(Button.SignalName.Pressed); await Frames(2);
         Require(demo.Screen == "prepare", "History return failed");
+        Require(System.IO.File.ReadAllBytes(legacyHistoryPath).SequenceEqual(legacyHistoryBytes), "Legacy history library was modified");
         var catalog = demo.Catalog;
         demo.Free(); await Frames(3);
         var completed = CombatProgress.New(catalog);
         foreach (var wave in catalog.Waves) completed = completed.Reward(wave.Id, catalog);
         completed = completed.Equip("stick", catalog).Equip("padded", catalog).Equip("steady", catalog);
-        var seedRepository = new CombatRepository(directory, catalog);
-        Require(seedRepository.PreserveForNewGame().Success && seedRepository.Save(completed).Success, "Could not seed completed challenge progress");
+        Require(session.SaveCombatGrowth(completed).Success, "Could not seed completed challenge progress");
         session.SetOptions(session.Options with { CombatDifficulty = "challenge" }, false);
         var difficultyDemo = scene.Instantiate<CombatDemo>(); AddChild(difficultyDemo); await Frames(4);
         Require(difficultyDemo.Screen == "prepare" &&
@@ -161,7 +170,7 @@ public partial class SmokeHarness
             savedChallenge.Validate() == null, "Saved challenge history lost difficulty or valid outcome");
         difficultyDemo.Free(); await Frames(3);
         session.SetOptions(oldOptions, false);
-        GD.Print("COMBAT_CHALLENGE_PASS LockedEntry KeyboardAllWaves Snapshot HealthCarry StaminaReset SaveRetry ConcurrentRestart History");
+        GD.Print("COMBAT_CHALLENGE_PASS LockedEntry KeyboardAllWaves Snapshot HealthCarry StaminaReset SaveRetry History LegacyLibrary");
     }
 
     private async Task ChallengeExitFailureChecks(CombatDemo demo, string directory)

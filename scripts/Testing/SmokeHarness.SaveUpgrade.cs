@@ -5,9 +5,9 @@ using System.Text.Json.Serialization;
 public partial class SmokeHarness
 {
     // Each real session _Ready selects a new isolated test root; no user:// fixture.
-    private GameSession UpgradeFixture()
+    private GameSession UpgradeFixture(bool startNew = true)
     {
-        var session=new GameSession();AddChild(session);session.NewGame();
+        var session=new GameSession();AddChild(session);if(startNew)session.NewGame();
         Require(session.SaveDirectory.StartsWith(ProjectSettings.GlobalizePath("res://test-output/"),StringComparison.OrdinalIgnoreCase),"Upgrade fixture outside test-output");
         Require(session.LegacyDirectory.StartsWith(ProjectSettings.GlobalizePath("res://test-output/"),StringComparison.OrdinalIgnoreCase),"Legacy fixture outside test-output");
         return session;
@@ -22,7 +22,7 @@ public partial class SmokeHarness
     private async Task SaveUpgradeChecks()
     {
         var root=GetNode<GameSession>("/root/GameSession");root.NewGame();
-        Require(root.Snapshot.SchemaVersion==5&&root.Snapshot.ContentVersion=="vs01-0.5","Production NewGame must use v5");
+        Require(root.Snapshot.SchemaVersion==6&&root.Snapshot.ContentVersion=="vs01-0.6"&&root.Snapshot.Growth!.ContentVersion=="combat-0.2","Production NewGame must use v6");
         Require(!root.Restore(new()).Success,"Production Restore silently upgrades v1");
         foreach(var manual in new[]{false,true})foreach(var backup in new[]{false,true})
         {
@@ -31,7 +31,7 @@ public partial class SmokeHarness
             var bytes=System.IO.File.ReadAllBytes(path);var play=session.Snapshot.PlaythroughId;
             Require(session.ProbeResume(manual,backup).Source==VersionedResumeSource.Legacy,"Explicit upgrade missing");
             var loaded=session.TryUpgradeLegacy(manual,backup);
-            Require(loaded.Status==LoadStatus.Loaded&&loaded.Snapshot!.PlayerPosition==session.Navigation.Profiles["soup_shop"].Anchors["safe"],"Legacy soup position not mapped");
+            Require(loaded.Status==LoadStatus.Loaded&&loaded.Snapshot!.SchemaVersion==6&&loaded.Snapshot.Growth!=null&&loaded.Snapshot.PlayerPosition==session.Navigation.Profiles["soup_shop"].Anchors["safe"],"Legacy soup position not mapped");
             Require(System.IO.File.ReadAllBytes(path).SequenceEqual(bytes),"Migration rewrote source");
             Require((manual?session.ManualSaves:session.Saves).Load().Status==LoadStatus.Loaded,"Migration continued before new slot saved");
             Require(session.Snapshot.PlaythroughId==play,"Probe or upgrade silently restored gameplay");
@@ -41,12 +41,12 @@ public partial class SmokeHarness
         {
             var session=UpgradeFixture();WriteLegacy(session,false);System.IO.Directory.CreateDirectory(session.SaveDirectory);
             if(condition=="backup_only"){
-                Require(session.Saves.Save(SaveV5Codec.CreateNew(new(),session.Navigation)).Success,"V5 seed failed");
+                Require(session.Saves.Save(SaveV6Codec.CreateNew(new(),session.Navigation,CombatProgress.New(session.CombatCatalog!))).Success,"V6 seed failed");
                 System.IO.File.Move(System.IO.Path.Combine(session.SaveDirectory,"save.json"),System.IO.Path.Combine(session.SaveDirectory,"save.bak.json"));
                 Require(session.ProbeResume(false,true).Source==VersionedResumeSource.Current,"Current backup inaccessible");
             }else System.IO.File.WriteAllText(System.IO.Path.Combine(session.SaveDirectory,"save.json"),condition=="corrupt"?"{broken":"{\"schema_version\":999,\"content_version\":\"future\"}");
             Require(session.ProbeResume(false).Source==VersionedResumeSource.Blocked,"Bad current silently fell back to v1");
-            Require(session.TryUpgradeLegacy(false).Status!=LoadStatus.Loaded,"Upgrade overwrote existing v5 slot");session.Free();
+            Require(session.TryUpgradeLegacy(false).Status!=LoadStatus.Loaded,"Upgrade overwrote existing v6 slot");session.Free();
         }
         {
             var session=UpgradeFixture();WriteLegacy(session,false);
@@ -69,7 +69,7 @@ public partial class SmokeHarness
             if(condition=="copy_failure")Require(session.EventWarning.Length>0,"Settings copy failure hidden");
             if(condition=="missing")Require(new SettingsRepository(newDirectory).Load().SubtitleSize==32,"Legacy settings not copied");
             WriteLegacy(session,false);var migrated=session.TryUpgradeLegacy(false);
-            Require(migrated.Snapshot!.Settings.SubtitleSize==session.Options.SubtitleSize,"Save settings overrode machine preference");session.Free();
+            Require(migrated.Status==LoadStatus.Loaded&&migrated.Snapshot!.SchemaVersion==6&&migrated.Snapshot.Growth!=null&&migrated.Snapshot.Settings.SubtitleSize==session.Options.SubtitleSize,"Save settings overrode machine preference");session.Free();
         }
         WriteLegacy(root,false);WriteLegacy(root,true,true);
         var legacyPath=System.IO.Path.Combine(root.LegacyDirectory,"save.json");var legacyBytes=System.IO.File.ReadAllBytes(legacyPath);
@@ -82,7 +82,7 @@ public partial class SmokeHarness
         boot.GetNode<ChoiceController>("Choices").HandleKey(Key.Escape);await Frames(1);
         Require(root.Saves.Load().Status==LoadStatus.NotFound&&System.IO.File.ReadAllBytes(legacyPath).SequenceEqual(legacyBytes),"Canceled upgrade mutated slots");
         upgrade.EmitSignal(Button.SignalName.Pressed);await Frames(1);GetTree().CurrentScene=null;boot.GetNode<ChoiceController>("Choices").HandleKey(Key.E);await Frames(8);
-        Require(root.Saves.Load().Status==LoadStatus.Loaded&&GetTree().CurrentScene is MainView,"Confirmed upgrade did not continue");
+        Require(root.Saves.Load().Status==LoadStatus.Loaded&&root.Saves.Load().Snapshot!.SchemaVersion==6&&root.Saves.Load().Snapshot!.Growth!=null&&GetTree().CurrentScene is MainView,"Confirmed upgrade did not continue");
         Require(System.IO.File.ReadAllBytes(legacyPath).SequenceEqual(legacyBytes),"Menu upgrade modified legacy source");
         var upgradedMain=GetTree().CurrentScene;GetTree().CurrentScene=null;upgradedMain!.Free();boot.Free();await Frames(2);
         var main=await NewDepthSoupMain(new(120,480));var beforeWorld=main.World;var before=root.Snapshot;
@@ -105,7 +105,7 @@ public partial class SmokeHarness
             Require(button.Visible&&!button.Disabled,"Slot upgrade menu unavailable");button.EmitSignal(Button.SignalName.Pressed);await Frames(1);
             Require(menu.GetNode<ChoiceController>("Choices").IsOpen&&(manual?root.ManualSaves:root.Saves).Load().Status==LoadStatus.NotFound,"Menu bypassed upgrade confirmation");
             GetTree().CurrentScene=null;menu.GetNode<ChoiceController>("Choices").HandleKey(Key.E);await Frames(8);
-            var resumed=GetTree().CurrentScene as MainView;Require(resumed!=null&&(manual?root.ManualSaves:root.Saves).Load().Status==LoadStatus.Loaded,"Menu upgrade did not save target slot");
+            var resumed=GetTree().CurrentScene as MainView;Require(resumed!=null&&(manual?root.ManualSaves:root.Saves).Load().Status==LoadStatus.Loaded&&(manual?root.ManualSaves:root.Saves).Load().Snapshot!.SchemaVersion==6&&(manual?root.ManualSaves:root.Saves).Load().Snapshot!.Growth!=null,"Menu upgrade did not save target slot");
             Require((manual?root.Saves:root.ManualSaves).Load().Status==LoadStatus.NotFound&&System.IO.File.ReadAllBytes(sourcePath).SequenceEqual(sourceBytes),"Menu upgrade crossed slots or modified source");
             GetTree().CurrentScene=null;resumed!.Free();menu.Free();await Frames(2);
         }
