@@ -49,6 +49,7 @@ CombatCatalogV2Checks.Register(tests);
 CombatBehaviorChecks.Register(tests);
 CombatDifficultyChecks.Register(tests);
 CombatTelemetryChecks.Register(tests);
+FieldConflictPolicyChecks.Register(tests);
 string? filter = null;
 for (int i = 0; i < args.Length; i++) if (args[i] == "--filter" && i+1 < args.Length) filter = args[++i];
 var selected = tests.Where(t => filter is null || t.Group.Equals(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
