@@ -178,5 +178,33 @@ public static class CombatGrowthImportChecks
             Check.Equal(GrowthImportOutcome.Imported, recovered.Outcome);
             Check.True(recovered.MarkerCreated && recovered.Growth != null, "写失败后下次应重试导入");
         }));
+
+        tests.Add(("CombatGrowthImport", "DeferredMarkerCommitsOnWrite", () =>
+        {
+            var root = NewDirectory("deferred"); var legacyDir = Path.Combine(root, "combat-v1"); var saveDir = Path.Combine(root, "v6");
+            var legacyCatalog = Legacy(); var catalog = Current();
+            var old = LegacyProgress(legacyCatalog, 6, p => { });
+            old = old.Equip("stick", legacyCatalog).Equip("padded", legacyCatalog).Equip("steady", legacyCatalog);
+            WriteLegacy(legacyDir, "save.json", old);
+            var path = Path.Combine(legacyDir, "save.json"); var hash = Sha(path);
+            var markerPath = Path.Combine(saveDir, "growth-import.json");
+            var deferred = CombatGrowthImporter.RunOnce(legacyDir, saveDir, legacyCatalog, catalog, writeMarker: false);
+            Check.Equal(GrowthImportOutcome.Imported, deferred.Outcome);
+            Check.True(!deferred.MarkerCreated, "延后写入时不得写标记");
+            Check.Equal("旧独立练习的成长已导入当前存档。", deferred.Message);
+            Check.Equal(hash, deferred.SourceSha256);
+            var growth = deferred.Growth!;
+            Check.True(growth.Validate(catalog) == null, "延后导入成长应有效");
+            Check.Equal(6, growth.Completed.Count);
+            Check.Equal(850, growth.Experience);
+            Check.Equal(8, catalog.Level(growth.Experience));
+            Check.Equal("d1", growth.LastWave);
+            Check.True(!File.Exists(markerPath), "延后写入时标记文件不应存在");
+            Check.True(CombatGrowthImporter.WriteMarker(saveDir, deferred), "提交时应写出标记");
+            CheckMarker(saveDir, hash, "imported", 6, 850);
+            var second = CombatGrowthImporter.RunOnce(legacyDir, saveDir, legacyCatalog, catalog);
+            Check.Equal(GrowthImportOutcome.Skipped, second.Outcome);
+            Check.True(!second.MarkerCreated && second.Growth == null, "标记提交后应直接跳过");
+        }));
     }
 }

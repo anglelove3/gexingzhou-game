@@ -55,7 +55,7 @@ public static class CombatGrowthImporter
         return next.Validate(newCatalog) == null ? next : null;
     }
 
-    public static GrowthImportResult RunOnce(string legacyDirectory, string saveDirectory, CombatCatalog legacyCatalog, CombatCatalog newCatalog)
+    public static GrowthImportResult RunOnce(string legacyDirectory, string saveDirectory, CombatCatalog legacyCatalog, CombatCatalog newCatalog, bool writeMarker = true)
     {
         if (string.IsNullOrWhiteSpace(legacyDirectory) || string.IsNullOrWhiteSpace(saveDirectory) || legacyCatalog == null || newCatalog == null)
             return new(GrowthImportOutcome.Retry, null, false, "", "成长导入暂不可用，稍后重试。");
@@ -109,9 +109,28 @@ public static class CombatGrowthImporter
             message = InvalidNotice;
         }
         var outcome = result switch { "imported" => GrowthImportOutcome.Imported, "none" => GrowthImportOutcome.None, _ => GrowthImportOutcome.Invalid };
+        if (!writeMarker)
+            return new(outcome, growth, false, sha, message);
         if (!TryWriteMarker(markerPath, new Marker(1, "combat-v1", sha, "combat-0.1", result, completed, experience)))
             return new(GrowthImportOutcome.Retry, null, false, "", "成长导入标记写入失败，本次先用初始成长，下次保存重试。");
         return new(outcome, growth, true, sha, message);
+    }
+
+    public static bool WriteMarker(string saveDirectory, GrowthImportResult result)
+    {
+        if (string.IsNullOrWhiteSpace(saveDirectory) || result == null) return false;
+        var resultName = result.Outcome switch
+        {
+            GrowthImportOutcome.Imported => "imported",
+            GrowthImportOutcome.None => "none",
+            GrowthImportOutcome.Invalid => "invalid",
+            _ => null
+        };
+        if (resultName == null) return false;
+        var completed = result.Outcome == GrowthImportOutcome.Imported ? result.Growth?.Completed.Count ?? 0 : 0;
+        var experience = result.Outcome == GrowthImportOutcome.Imported ? result.Growth?.Experience ?? 0 : 0;
+        return TryWriteMarker(Path.Combine(saveDirectory, MarkerName),
+            new Marker(1, "combat-v1", result.SourceSha256 ?? "", "combat-0.1", resultName, completed, experience));
     }
 
     public static bool RemoveMarker(string saveDirectory)

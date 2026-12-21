@@ -346,6 +346,7 @@ public partial class CombatDemo : Control
 
     private void ResetProgress()
     {
+        if (blockedSave) return;
         var saved = gameSession.ResetPracticeGrowth();
         if (saved.Success) { Progress = gameSession.CurrentCombatProgress(); blockedSave = false; selectedWave = Progress.LastWave; ReturnToPreparation(); }
         Message(saved.Message);

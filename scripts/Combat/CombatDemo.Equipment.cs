@@ -31,6 +31,7 @@ public partial class CombatDemo
             b.Text = item.Name + "\n" + (!owned ? "完成波次后获得" : Progress.Equipment[item.Slot] == item.Id ? "已装备" : "选择装备");
             b.TooltipText = item.Description;
         }
+        GetNode<Button>(PrepActions + "Reset").Disabled = blockedSave;
         GetNode<Button>(PrepActions + "Start").Disabled = blockedSave;
         GetNode<Button>(PrepActions + "Challenge").Disabled = blockedSave || !Progress.CompletedRun;
         GetNode<Label>(Prep + "Preview").Text = "选择装备查看属性变化，按Enter或点击穿戴。";
