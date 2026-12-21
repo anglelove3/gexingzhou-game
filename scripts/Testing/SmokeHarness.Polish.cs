@@ -195,7 +195,7 @@ public partial class SmokeHarness
             ("ui/Phone",new[]{"Frame/Content/Contact","Frame/Content/MessageScroll/Messages","Frame/Content/Task","Frame/Content/AnswerButton","Frame/Content/CloseButton","Frame/Content/AppsTitle","Frame/Content/AppsHint","Frame/Content/AppsScroll","Frame/Content/AppsScroll/AppsBody","Frame/Content/AppsButton","Frame/Content/BackButton"}),
             ("ui/Dialogue",new[]{"Panel/Content/NameLabel","Panel/Content/Body","Panel/Content/ContinueHint","Portrait"}),
             ("ui/Choices",new[]{"Panel/Content/Title","Panel/Content/Options","Panel/Content/ReturnHint"}),
-            ("ui/Settings",new[]{"Panel/Scroll/Content/FontSize","Panel/Scroll/Content/TextSpeed","Panel/Scroll/Content/Difficulty","Panel/Scroll/Content/Assistance","Panel/Scroll/Content/ReducedMotion","Panel/Scroll/Content/RecordEvents","Panel/Scroll/Content/ClearButton","Panel/Scroll/Content/ExportButton","Panel/Scroll/Content/CloseButton"}),
+            ("ui/Settings",new[]{"Panel/Scroll/Content/FontSize","Panel/Scroll/Content/TextSpeed","Panel/Scroll/Content/Difficulty","Panel/Scroll/Content/Assistance","Panel/Scroll/Content/ReducedMotion","Panel/Scroll/Content/RecordEvents","Panel/Scroll/Content/ClearButton","Panel/Scroll/Content/ExportButton","Panel/Scroll/Content/CombatMessage","Panel/Scroll/Content/CombatExportButton","Panel/Scroll/Content/CombatClearButton","Panel/Scroll/Content/CloseButton"}),
             ("world/MemorySoupTable",new[]{"Background","Table/Bowl","Status","Table/Coin1","Table/Coin4","Table/Foods/Take","Table/Foods/Wait","Table/Foods/Share","Hint"})};
         foreach(var (file,paths) in saved)
         {

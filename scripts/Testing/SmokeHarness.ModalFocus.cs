@@ -63,7 +63,7 @@ public partial class SmokeHarness
         main.Settings.Open();await Frames(2);
         var settings=main.Settings;var prefix="Panel/Scroll/Content/";
         var settingsControls=new List<Control>{settings.GetNode<SpinBox>(prefix+"FontSize").GetLineEdit(),settings.GetNode<OptionButton>(prefix+"TextSpeed"),settings.GetNode<OptionButton>(prefix+"Difficulty")};
-        settingsControls.AddRange(new[]{"Assistance","ReducedMotion","RecordEvents","MasterVolume","MusicVolume","EffectsVolume","EnvironmentVolume","ClearButton","ExportButton","CloseButton"}.Select(n=>settings.GetNode<Control>(prefix+n)));
+        settingsControls.AddRange(new[]{"Assistance","ReducedMotion","RecordEvents","MasterVolume","MusicVolume","EffectsVolume","EnvironmentVolume","ClearButton","ExportButton","CombatExportButton","CombatClearButton","CloseButton"}.Select(n=>settings.GetNode<Control>(prefix+n)));
         await Boundary(settings,settingsControls,"Settings",true,false);
         settingsControls[^1].GrabFocus();await Frames(3);
         if(!settings.GetNode<ScrollContainer>("Panel/Scroll").GetGlobalRect().Grow(.5f).Encloses(settingsControls[^1].GetGlobalRect()))failures.Add("Settings focused close button stayed clipped");

@@ -192,6 +192,48 @@ public partial class SmokeHarness
             }
             await Frames(5);
             Require(System.IO.File.ReadAllLines(telemetryPath).Length == 5, "Story spar telemetry duplicated");
+            var settings = main.Settings;
+            settings.Open();
+            await Frames(2);
+            var settingsMessage = settings.GetNode<Label>("Panel/Scroll/Content/CombatMessage");
+            var recordToggle = settings.GetNode<CheckButton>("Panel/Scroll/Content/RecordEvents");
+            Require(recordToggle.ButtonPressed, "Settings did not reflect enabled recording");
+            recordToggle.SetPressedNoSignal(false);
+            recordToggle.EmitSignal(BaseButton.SignalName.Toggled, false);
+            await Frames(2);
+            Require(!session.Options.RecordEventsEnabled && !session.Telemetry.Enabled && !session.Recorder.Enabled,
+                "Settings toggle did not disable behavior and combat recording");
+            recordToggle.SetPressedNoSignal(true);
+            recordToggle.EmitSignal(BaseButton.SignalName.Toggled, true);
+            await Frames(2);
+            Require(session.Options.RecordEventsEnabled && session.Telemetry.Enabled && session.Recorder.Enabled,
+                "Settings toggle did not re-enable behavior and combat recording");
+            var exports = System.IO.Path.Combine(session.SaveDirectory, "exports");
+            var telemetryCopy = System.IO.File.ReadAllLines(telemetryPath);
+            settings.GetNode<Button>("Panel/Scroll/Content/CombatExportButton").EmitSignal(Button.SignalName.Pressed);
+            await Frames(2);
+            const string exportedPrefix = "已导出到：";
+            Require(settingsMessage.Text.StartsWith(exportedPrefix, StringComparison.Ordinal), "Combat export did not report path: " + settingsMessage.Text);
+            var exportedPath = settingsMessage.Text[exportedPrefix.Length..];
+            Require(exportedPath.StartsWith(exports, StringComparison.Ordinal) &&
+                System.IO.Path.GetFileName(exportedPath).StartsWith("combat-telemetry-", StringComparison.Ordinal) &&
+                exportedPath.EndsWith(".jsonl", StringComparison.Ordinal) && System.IO.File.Exists(exportedPath) &&
+                System.IO.File.ReadAllLines(exportedPath).SequenceEqual(telemetryCopy),
+                "Combat export content or path wrong: " + exportedPath);
+            settings.GetNode<Button>("Panel/Scroll/Content/CombatClearButton").EmitSignal(Button.SignalName.Pressed);
+            await Frames(2);
+            Require(settingsMessage.Text == "战斗遥测已清空，存档未改变。" && System.IO.File.ReadAllLines(telemetryPath).Length == 0,
+                "Combat clear failed: " + settingsMessage.Text);
+            var exportCount = System.IO.Directory.GetFiles(exports).Length;
+            settings.GetNode<Button>("Panel/Scroll/Content/CombatExportButton").EmitSignal(Button.SignalName.Pressed);
+            await Frames(2);
+            Require(settingsMessage.Text == "暂无战斗记录可导出。" && System.IO.Directory.GetFiles(exports).Length == exportCount,
+                "Empty combat export created a file");
+            Require(System.IO.File.ReadAllLines(telemetryPath).Length == 0, "Empty combat export rewrote source");
+            settings.GetNode<Button>("Panel/Scroll/Content/CloseButton").EmitSignal(Button.SignalName.Pressed);
+            await Frames(2);
+            Require(!settings.IsOpen && session.Telemetry.Enabled, "Combat telemetry settings did not close cleanly");
+            GD.Print("COMBAT_TELEMETRY_SETTINGS_PASS Toggle Export Clear EmptyExport");
             main.Free();
             await Frames(3);
             GD.Print("COMBAT_TELEMETRY_PASS Practice Challenge StorySpar");

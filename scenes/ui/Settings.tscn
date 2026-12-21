@@ -80,7 +80,7 @@ layout_mode=2
 text="减少动效（转场0.15秒）"
 [node name="RecordEvents" type="CheckButton" parent="Panel/Scroll/Content"]
 layout_mode=2
-text="本地匿名行为记录（默认关闭，不上传）"
+text="本地记录（行为与战斗）"
 [node name="MasterVolumeLabel" type="Label" parent="Panel/Scroll/Content"]
 layout_mode=2
 text="总音量"
@@ -129,6 +129,18 @@ text="清空本地行为记录（不删除存档）"
 layout_mode=2
 custom_minimum_size=Vector2(0,56)
 text="导出允许的事件字段到本机"
+[node name="CombatMessage" type="Label" parent="Panel/Scroll/Content"]
+layout_mode=2
+text=""
+autowrap_mode=3
+[node name="CombatExportButton" type="Button" parent="Panel/Scroll/Content"]
+layout_mode=2
+custom_minimum_size=Vector2(0,56)
+text="导出战斗遥测"
+[node name="CombatClearButton" type="Button" parent="Panel/Scroll/Content"]
+layout_mode=2
+custom_minimum_size=Vector2(0,56)
+text="清空战斗遥测"
 [node name="CloseButton" type="Button" parent="Panel/Scroll/Content"]
 layout_mode=2
 custom_minimum_size=Vector2(0,56)

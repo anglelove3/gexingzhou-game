@@ -6,7 +6,7 @@ public partial class SettingsController : Control
     private FlowState source;private Control? previousFocus;
     private SpinBox font=null!;private OptionButton speed=null!,difficulty=null!;
     private CheckButton assistance=null!,motion=null!,records=null!;
-    private Label message=null!;
+    private Label message=null!,combatMessage=null!;
     private HSlider[] volumes=Array.Empty<HSlider>();
     private const string Prefix="Panel/Scroll/Content/";
     public override void _Ready()
@@ -16,6 +16,7 @@ public partial class SettingsController : Control
             font=SceneBindings.Require<SpinBox>(this,Prefix+"FontSize");speed=SceneBindings.Require<OptionButton>(this,Prefix+"TextSpeed");difficulty=SceneBindings.Require<OptionButton>(this,Prefix+"Difficulty");
             assistance=SceneBindings.Require<CheckButton>(this,Prefix+"Assistance");motion=SceneBindings.Require<CheckButton>(this,Prefix+"ReducedMotion");
             records=SceneBindings.Require<CheckButton>(this,Prefix+"RecordEvents");message=SceneBindings.Require<Label>(this,Prefix+"Message");
+            combatMessage=SceneBindings.Require<Label>(this,Prefix+"CombatMessage");
             var s=GetNode<GameSession>("/root/GameSession");
             volumes=new[]{"MasterVolume","MusicVolume","EffectsVolume","EnvironmentVolume"}.Select(id=>SceneBindings.Require<HSlider>(this,Prefix+id)).ToArray();
             for(int i=0;i<4;i++){var index=i;volumes[i].ValueChanged+=v=>{if(IsOpen)s.SetOptions(index switch{0=>s.Options with {MasterVolume=v},1=>s.Options with {MusicVolume=v},2=>s.Options with {EffectsVolume=v},_=>s.Options with {EnvironmentVolume=v}},false);};}
@@ -29,9 +30,13 @@ public partial class SettingsController : Control
             SceneBindings.Require<Button>(this,Prefix+"ExportButton").Pressed+=()=>{
                 var path=System.IO.Path.Combine(s.SaveDirectory,"exports","events-"+Guid.NewGuid()+".jsonl");
                 var r=s.Recorder.Export(path);message.Text=r.Success?"已导出到："+path:r.Message;};
+            SceneBindings.Require<Button>(this,Prefix+"CombatExportButton").Pressed+=()=>{
+                var path=System.IO.Path.Combine(s.SaveDirectory,"exports","combat-telemetry-"+Guid.NewGuid()+".jsonl");
+                var r=s.Telemetry.Export(path);combatMessage.Text=r.Success?"已导出到："+path:r.Message;};
+            SceneBindings.Require<Button>(this,Prefix+"CombatClearButton").Pressed+=()=>combatMessage.Text=s.Telemetry.Clear().Message;
             SceneBindings.Require<Button>(this,Prefix+"CloseButton").Pressed+=Close;Visible=false;
             var focus=new List<Control>{font.GetLineEdit(),speed,difficulty,assistance,motion,records};
-            focus.AddRange(volumes);focus.AddRange(new[]{"ClearButton","ExportButton","CloseButton"}.Select(n=>GetNode<Control>(Prefix+n)));
+            focus.AddRange(volumes);focus.AddRange(new[]{"ClearButton","ExportButton","CombatExportButton","CombatClearButton","CloseButton"}.Select(n=>GetNode<Control>(Prefix+n)));
             SceneBindings.BindFocusLoop(focus);
         }
         catch(InvalidOperationException ex){SceneBindings.ReportFailure(this,ex.Message);}
